@@ -114,6 +114,12 @@
   .hammer:disabled{opacity:.4}
   .shake{animation:shake .3s}
   @keyframes shake{25%{transform:translate(-6px,2px)}50%{transform:translate(5px,-3px)}75%{transform:translate(-3px,1px)}}
+  .hammer.wait{animation:beg .5s infinite alternate}
+  @keyframes beg{to{transform:scale(1.06);box-shadow:0 8px 0 #a3134a,0 0 30px #ff3d7f}}
+  .puck{animation:none}
+  #stage.dark{background:#000}
+  #stage.dark .tower,#stage.dark .side > div:first-child,#stage.dark .hammer{filter:brightness(.25);transition:filter .3s}
+  #stage.dark .readout{box-shadow:0 0 60px #fff3}
   .close{position:absolute;top:14px;right:14px;background:none;border:0;color:var(--dim);font-size:28px}
   canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:20}
   @media (max-width:420px){.machine{grid-template-columns:92px 1fr}.course{font-size:19px}.readout .val{font-size:54px}}
@@ -385,56 +391,121 @@ function puckTo(i, ms){            // i = -1(바닥) ~ LADDER.length-1
   p.style.bottom = (tb.bottom - rb.bottom + rb.height/2 - 11) + "px";
 }
 function openStage(who, it){
-  stageItem = {who, it};
+  stageItem = {who, it}; pos = -1; taps = 0; stopBeat();
+  { const t = it.grade === "P" ? LADDER.length - 1 : it.grade === "NP" ? 0 : LADDER.indexOf(it.grade); plan = makePlan(t); }
   buildTower();
   $("s-who").textContent = who;
   $("s-course").textContent = it.name;
   $("s-val").textContent = "--"; $("s-score").textContent = "";
   $("readout").className = "readout"; $("bell").className = "bell";
   $("s-msg").textContent = it.grade === "P" || it.grade === "NP" ? "P/NP 과목! 그래도 쳐본다" : "망치를 휘둘러라!";
-  $("hit").disabled = false; $("hit").textContent = "🔨 쾅!";
+  $("hit").disabled = false; $("hit").textContent = "🔨 쾅!"; $("hit").classList.remove("wait");
   $("stage").classList.add("on");
   requestAnimationFrame(() => puckTo(-1, 0));
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function swing(){
-  if (busy || !stageItem) return;
-  busy = true; $("hit").disabled = true;
-  const {who, it} = stageItem;
-  const g = it.grade;
-  let target = LADDER.indexOf(g);
-  if (g === "P") target = LADDER.length - 1;
-  if (g === "NP") target = 0;
-  const rungs = $("tower").querySelectorAll(".rung");
-  whack(); $("machine").classList.add("shake"); setTimeout(()=>$("machine").classList.remove("shake"), 300);
-  $("s-msg").textContent = "슈슈슉…";
-  const top = LADDER.length - 1;
-
-  for (let i = 0; i <= target; i++) {
-    const frac = i / top;
-    const ms = 45 + 620 * Math.pow(frac, 3.2) + (i >= target - 1 ? 260 : 0);   // 위로 갈수록 느려짐
+/* 한 번에 안 올라가고 구간마다 멈춤 → 다시 쳐야 올라감 */
+const BTN = ["🔨 쾅!", "🔨 한 번 더!", "🔨 더 세게!!", "🔨 온 힘을 다해!!!"];
+const PAUSE_MSG = {
+  F: ["…안 올라가?", "망치가 가벼웠나…", "다시 쳐봐…"],
+  D: ["어…? 멈췄다", "D에서 끝날 순 없지!", "이게 다라고…?"],
+  C: ["C…? 아직이야!", "조금만 더 세게!", "여기서 멈추면 안 돼…"],
+  B: ["B까지 왔다…!", "여기서 끝? 아니면…", "심장 터진다…"],
+  A: ["A…?! 설마…!!", "손이 떨린다…", "제발…!!!"],
+};
+let plan = [];   // 이번 판에서 멈출 칸들 (매번 랜덤 → 어디가 끝인지 모르게)
+function makePlan(target){
+  const k = target >= 9 ? 3 : target >= 5 ? 2 : target >= 2 ? 1 : 0;
+  const pool = []; for (let i = 1; i < target; i++) pool.push(i);
+  const pick = [];
+  while (pick.length < k && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return pick.sort((a, b) => a - b);
+}
+let pos = -1, taps = 0, beat = null;
+function heartbeat(rate){
+  stopBeat();
+  const go = () => { tone(55, 0.12, "sine", 0.35); setTimeout(() => tone(48, 0.14, "sine", 0.3), 170); };
+  go(); beat = setInterval(go, rate);
+}
+function stopBeat(){ if (beat) { clearInterval(beat); beat = null; } }
+function puckY(){ return parseFloat($("puck").style.bottom) || 4; }
+async function climb(from, to){
+  const rungs = $("tower").querySelectorAll(".rung"), top = LADDER.length - 1, it = stageItem.it;
+  for (let i = from; i <= to; i++) {
+    const ms = 40 + 520 * Math.pow(i / top, 3) + (i === to ? 220 : 0);
     puckTo(i, ms);
     rungs[i].classList.add("lit");
     tone(300 + i * 70, 0.06, "square", 0.04);
-    if (it.score != null) $("s-score").textContent = Math.round(it.score * (i + 1) / (target + 1)) + "점";
-    if (i >= top - 3 && i < target) $("s-msg").textContent = ["오…?","어어어?!","설마…!!"][i - (top - 3)] || "";
+    if (it.score != null) $("s-score").textContent = "??점";
     await sleep(ms);
   }
+}
+async function slip(){          // 멈춘 뒤 미끄러질 듯 휘청
+  const p = $("puck"), base = puckY(), step = $("tower").querySelector(".rung").getBoundingClientRect().height;
+  await sleep(250);
+  p.style.transition = "bottom 380ms ease-in"; p.style.bottom = (base - step * 0.55) + "px";
+  tone(180, 0.3, "sawtooth", 0.04); $("s-msg").textContent = "떨어진다…?!";
+  await sleep(420);
+  p.style.transition = "bottom 160ms cubic-bezier(.2,2,.4,1)"; p.style.bottom = base + "px";
+  await sleep(200);
+}
+async function drumroll(){
+  $("stage").classList.add("dark");
+  for (let i = 0; i < 26; i++) { tone(140 + (i % 2) * 30, 0.05, "triangle", 0.12); await sleep(90 - i * 2.2); }
+  await sleep(250);
+  $("stage").classList.remove("dark");
+}
+async function swing(){
+  if (busy || !stageItem) return;
+  busy = true; $("hit").disabled = true; $("hit").classList.remove("wait");
+  const {who, it} = stageItem, g = it.grade, top = LADDER.length - 1;
+  let target = LADDER.indexOf(g);
+  if (g === "P") target = top;
+  if (g === "NP") target = 0;
+  const rungs = $("tower").querySelectorAll(".rung");
+  whack(); $("machine").classList.add("shake"); setTimeout(() => $("machine").classList.remove("shake"), 300);
+  stopBeat(); taps++;
 
-  // 한 칸 더 갈 듯 말 듯
-  if (target < top && g !== "NP") {
-    $("s-msg").textContent = "조금만 더…!";
-    await sleep(350);
-    const p = $("puck"), base = parseFloat(p.style.bottom);
-    const step = rungs[0].getBoundingClientRect().height;
-    p.style.transition = "bottom 420ms cubic-bezier(.2,.8,.3,1)"; p.style.bottom = (base + step * 0.65) + "px";
-    tone(300 + (target + 1) * 70, 0.12, "square", 0.03);
-    await sleep(520);
-    p.style.transition = "bottom 260ms ease-in"; p.style.bottom = base + "px";
-    await sleep(300);
+  if (pos < target) {
+    // ----- 오르는 단계 -----
+    $("s-msg").textContent = ["슈슈슉…", "다시 올라간다!", "가자가자가자!!", "끝까지!!!"][Math.min(taps - 1, 3)];
+    const stop = plan.find(s => s > pos && s < target);
+    const goal = stop !== undefined ? stop : target;
+    await climb(pos + 1, goal);
+    pos = goal;
+    await slip();
+    const pool = PAUSE_MSG[LADDER[goal][0]] || ["멈췄다…", "여기가 끝…?", "한 번 더 쳐봐…"];
+    $("s-msg").textContent = pool[Math.floor(Math.random() * pool.length)];
+    heartbeat(Math.max(380, 1000 - taps * 180));
+    $("hit").textContent = BTN[Math.min(taps, BTN.length - 1)];
+    $("hit").disabled = false; $("hit").classList.add("wait");
+    busy = false;
+    return;
   }
 
-  // 결과
+  // ----- 마지막 한 방: 한 칸 더 갈 듯 말 듯 -----
+  if (target < top && g !== "NP") {
+    $("s-msg").textContent = "올라가라…!!";
+    const p = $("puck"), base = puckY(), step = rungs[0].getBoundingClientRect().height;
+    rungs[target + 1].classList.add("lit");
+    p.style.transition = "bottom 650ms cubic-bezier(.2,.8,.3,1)"; p.style.bottom = (base + step * 0.8) + "px";
+    tone(300 + (target + 1) * 70, 0.2, "square", 0.04);
+    await sleep(900);
+    p.style.transition = "bottom 300ms ease-in"; p.style.bottom = base + "px";
+    rungs[target + 1].classList.remove("lit");
+    tone(150, 0.25, "sawtooth", 0.05);
+    await sleep(400);
+  } else if (g !== "NP") {
+    $("s-msg").textContent = "끝까지 간다…!!!";
+    const p = $("puck");
+    p.style.transition = "bottom 500ms cubic-bezier(.2,.8,.3,1)"; p.style.bottom = (puckY() + 40) + "px";
+    await sleep(550);
+    puckTo(top, 200); await sleep(250);
+  }
+  $("s-msg").textContent = "두구두구두구…";
+  await drumroll();
+
+  // ----- 결과 -----
   rungs[target].classList.add("hit");
   $("readout").style.setProperty("--c", COLOR(g));
   $("s-val").style.setProperty("--c", COLOR(g));
@@ -452,11 +523,10 @@ async function swing(){
   store.set(seenKey(who, it.key), true);
   $("hit").textContent = "🔁 다시 치기"; $("hit").disabled = false;
   busy = false;
-  stageItem = {who, it};
   $("hit").onclick = () => { openStage(who, it); $("hit").onclick = swing; };
 }
 $("hit").onclick = swing;
-$("close").onclick = () => { if (busy) return; $("stage").classList.remove("on"); render(); };
+$("close").onclick = () => { if (busy) return; stopBeat(); $("stage").classList.remove("on"); render(); };
 
 /* ===== 진입 ===== */
 let PASS = null;
