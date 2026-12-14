@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>추천 시스템 자료구조 실험</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 레이아웃: 좁은 한 열(모바일 우선). 회색 바탕 위에 테두리 없는 흰 카드. 카드마다 큰 결론 한 줄 → 그래프 → 근거 */
+:root{
+  --page:#f2f4f6; --surface:#ffffff; --sub:#f9fafb; --ink:#191f28; --ink2:#4e5968; --muted:#8b95a1;
+  --grid:#e5e8eb; --axis:#d1d6db; --bar:#d1d6db; --line:#f2f4f6;
+  --blue:#3182f6; --blue-bg:#e8f3ff; --green:#03b26c; --green-bg:#e3f7ee; --orange:#dd7d02; --orange-bg:#fff3e0; --grey-bg:#f2f4f6;
+  --s1:#3182f6; --s2:#fe9800; --s3:#18a5a5; --s4:#a234c7;
+  --shadow:0 8px 24px rgba(0,27,55,.10);
+  --font:"Toss Product Sans","Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+}
+
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:68px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.6;letter-spacing:-0.01em;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+h1,h2{text-wrap:balance;letter-spacing:-0.03em;line-height:1.35}
+h1{font-size:30px;font-weight:700}
+h2{font-size:24px;font-weight:700}
+a{color:inherit;text-decoration:none}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:8px}
+.num{font-variant-numeric:tabular-nums}
+.bar{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar-in{max-width:680px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.bar b{font-size:15px;font-weight:700;white-space:nowrap}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-left:auto}
+.chips::-webkit-scrollbar{display:none}
+.chips a{flex:none;font-size:14px;font-weight:500;color:var(--ink2);background:var(--grey-bg);padding:6px 12px;border-radius:999px}
+.chips a:hover{color:var(--blue);background:var(--blue-bg)}
+main{max-width:680px;margin:0 auto;padding:12px 12px 64px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border-radius:24px;padding:28px 24px;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-size:14px;font-weight:700;color:var(--blue)}
+.sub{color:var(--ink2);font-size:16px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--sub);border-radius:16px;padding:16px 18px}
+.stat span{display:block;font-size:13px;color:var(--muted);font-weight:500}
+.stat b{font-size:24px;font-weight:700;letter-spacing:-0.02em}
+.info{display:flex;gap:10px;background:var(--blue-bg);border-radius:16px;padding:14px 16px;font-size:14px;color:var(--ink2)}
+.info::before{content:"i";flex:none;width:20px;height:20px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center;margin-top:1px}
+.list{display:flex;flex-direction:column;margin:0 -12px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 12px;border-radius:14px}
+.row:hover{background:var(--sub)}
+.row .tx{flex:1;min-width:0}
+.row .k{font-size:13px;color:var(--muted);font-weight:500}
+.row .t{font-size:17px;font-weight:700;letter-spacing:-0.02em}
+.row .d{font-size:14px;color:var(--ink2)}
+.row::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--axis);border-top:2px solid var(--axis);transform:rotate(45deg)}
+.badge{flex:none;font-size:13px;font-weight:700;padding:4px 9px;border-radius:8px;white-space:nowrap}
+.badge.good{color:var(--green);background:var(--green-bg)}
+.badge.part{color:var(--orange);background:var(--orange-bg)}
+.badge.cond{color:var(--ink2);background:var(--grey-bg)}
+.head{display:flex;flex-direction:column;gap:8px}
+.head .meta{display:flex;align-items:center;gap:8px}
+.claim{background:var(--sub);border-radius:16px;padding:14px 16px;font-size:15px;color:var(--ink2)}
+.claim b{display:block;font-size:13px;color:var(--muted);font-weight:500;margin-bottom:2px}
+figure{margin:0;display:flex;flex-direction:column;gap:10px}
+figcaption{font-size:15px;font-weight:700}
+figcaption small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font-family:var(--font);font-size:12px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.chart text.lbl{fill:var(--ink2);font-size:13px;font-weight:500}
+.chart text.val{fill:var(--ink);font-size:13px;font-weight:700}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.55;box-shadow:var(--shadow);white-space:nowrap;display:none;z-index:2;color:var(--ink2)}
+.tip b{display:block;color:var(--ink);font-weight:700;margin-bottom:2px}
+.tip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.tip .num{color:var(--ink);font-weight:700}
+details{font-size:14px}
+summary{cursor:pointer;color:var(--muted);font-weight:500;list-style:none;display:inline-flex;align-items:center;gap:6px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+details[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;width:100%;margin-top:8px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--muted);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+.points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.points li{display:flex;gap:10px;font-size:15px;color:var(--ink2)}
+.points li::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;margin-top:2px;background:var(--blue-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.3l3 3 6-6.4' fill='none' stroke='%233182f6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat}
+.points b{color:var(--ink);font-weight:700}
+.how{font-size:14px;color:var(--muted)}
+.how b{color:var(--ink2);font-weight:500}
+.kv{display:flex;flex-direction:column}
+.kv div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv div:last-child{border-bottom:0}
+.kv span{color:var(--muted)}
+.kv b{font-weight:500;text-align:right}
+@media (max-width:480px){h1{font-size:26px}h2{font-size:21px}.card{padding:24px 20px;border-radius:20px}.bar b{display:none}.chips{margin-left:0}}
+
+:root{--s5:#8b95a1}
+.tabs{display:flex;gap:4px;background:var(--grey-bg);padding:4px;border-radius:12px;margin-left:auto}
+.tabs a{font-size:14px;font-weight:700;color:var(--ink2);padding:7px 14px;border-radius:9px;white-space:nowrap}
+.tabs a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,27,55,.12)}
+.chips{margin-left:0}
+.subbar{max-width:680px;margin:0 auto;padding:0 20px 10px;display:flex}
+.page[hidden]{display:none}
+.steps{display:flex;flex-direction:column;gap:18px}
+.step{display:grid;grid-template-columns:28px 1fr;gap:12px}
+.step > i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-weight:700;font-size:14px;display:grid;place-items:center}
+.step h3{font-size:15px;font-weight:700;margin:3px 0 6px;color:var(--ink)}
+.step p{font-size:15px;color:var(--ink2)}
+.step .body{display:flex;flex-direction:column;gap:14px;min-width:0}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.panel{font-size:13px;font-weight:700;color:var(--ink2);margin-top:4px}
+.lang{display:inline-flex;align-items:center;gap:6px}
+.lang i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.small{font-size:13px;color:var(--muted)}
+@media (max-width:480px){.step{grid-template-columns:1fr}.step > i{display:none}}
+
+.subbar[hidden]{display:none}
+.flow{list-style:none;margin:0;padding:0;counter-reset:f;display:flex;flex-direction:column;gap:16px}
+.flow li{counter-increment:f;display:grid;grid-template-columns:28px 1fr;column-gap:12px;font-size:15px}
+.flow li::before{content:counter(f);grid-row:1 / span 2;width:28px;height:28px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-weight:700;font-size:14px;display:grid;place-items:center}
+.flow b{font-weight:700}
+.flow span{color:var(--ink2);grid-column:2}
+
+:root{--lc:#4e5968;--lp:#b0b8c1}
+
+
+.vs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink2)}
+.vs span{background:var(--grey-bg);padding:4px 10px;border-radius:8px}
+.vs em{font-style:normal;color:var(--muted);font-weight:500}
+td.best{font-weight:700;color:var(--blue)}
+td.best::after{content:" ✓"}
+.tag{font-size:13px;color:var(--muted);font-weight:500}
+
+:root,:root[data-theme]{--muted:var(--ink)!important;--ink2:var(--ink)!important;--sub:var(--surface)!important}
+.stat,.claim,.vs span{border:1px solid var(--grid)}
+h1,h2,h3,p,li,td,th,b,span,div{word-break:keep-all}h1,h2,h3{text-wrap:balance}p,li{text-wrap:pretty}
+.stage{list-style:none;display:flex;gap:6px;margin:0;padding:0}
+.stage li{display:flex;align-items:center;gap:6px;border:1.5px solid var(--grid);border-radius:999px;padding:6px 14px 6px 6px;font-size:14px;font-weight:700;opacity:.45}
+.stage li i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;border:1.5px solid var(--ink)}
+.stage li.on{opacity:1;border-color:var(--blue)}.stage li.on i{background:var(--blue);border-color:var(--blue);color:#fff}
+.stage li.done{opacity:.8}
+.h2s{font-size:22px}
+.rps{display:grid;gap:0}
+.rp{display:grid;grid-template-columns:120px minmax(0,1.6fr) minmax(0,1fr) 120px;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--grid)}
+.rp.hd{font-size:13.5px;font-weight:700;padding:0 0 8px}
+.rp.hd span:nth-child(3),.rp .nb{text-align:right}.rp.hd span:last-child,.rp .rg{text-align:right}
+.rp .tp{font-size:16px;font-weight:700}
+.vs2{display:flex;align-items:center;gap:10px;font-size:17px;flex-wrap:wrap}
+.vs2 b{font-weight:800;color:var(--blue)!important}.vs2 i{font-style:normal;font-size:13px;font-weight:700;opacity:.5}.vs2 span{font-weight:500}
+.rp .nb strong{font-size:24px;font-weight:800;color:var(--blue)!important;font-variant-numeric:tabular-nums}
+.rp .nb em{font-style:normal;font-size:14px;font-weight:600;margin-left:6px}
+.rp.tie .nb strong{color:var(--ink)!important}
+.rp .rg{font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+.vd{font-size:16px;font-weight:800;margin-left:2px}.vd.good{color:var(--blue)!important}.vd.part,.vd.cond{color:var(--s2)!important}
+#page-verify figure{margin:0}
+.points li{align-items:flex-start;gap:.6em}
+.points li::before{width:1.3em;height:1.3em;margin-top:.15em;margin-top:calc((1lh - 1.3em)/2);background-size:cover}
+#three .r3{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:12px}
+#three .r3 a{display:grid;grid-template-rows:auto 1fr auto;gap:0;border:1px solid var(--grid);border-radius:16px;padding:18px;text-decoration:none;color:var(--ink)}
+#three .lab{display:flex;align-items:baseline;gap:8px;padding-bottom:8px}
+#three .lab b{font-size:17px;font-weight:800}#three .lab span{font-size:14px;font-weight:500;color:var(--ink)}
+#three .duels{display:flex;flex-direction:column;justify-content:center;gap:12px;padding:4px 0 14px}
+#three .dset{display:grid;gap:6px}
+#three .dset+.dset{border-top:1px solid var(--grid);padding-top:12px}
+#three .dset:has(em){grid-template-columns:auto 1fr;column-gap:12px;align-items:center}
+#three .dset em{grid-row:1/span 2;align-self:center;font-style:normal;font-size:15px;font-weight:700;background:#f2f4f6;color:var(--ink)!important;border-radius:8px;padding:6px 10px;white-space:nowrap}
+#three .dset:has(em) .du{grid-column:2}
+#three .du{display:grid;grid-template-columns:38px 1fr 52px;align-items:center;gap:8px;font-size:14.5px;font-weight:600}
+#three .du .tr{display:block;height:16px}
+#three .du .tr i{display:block;height:100%;min-width:5px;border-radius:0 6px 6px 0;background:var(--bar)}
+#three .du .vl{text-align:right;font-variant-numeric:tabular-nums}
+#three .du .nm,#three .du .vl{font-weight:500}#three .du.win .nm,#three .du.win .vl{font-weight:700}
+#three .du.win .tr i{background:var(--blue)}
+#three .big{border-top:1px solid var(--grid);padding-top:12px}
+#three .big strong{display:block;font-size:30px;line-height:1.1;font-weight:800;color:var(--blue)!important;letter-spacing:-.02em}
+#three .big strong span{color:var(--blue)!important;font-size:inherit;font-weight:inherit}
+#three .big p{margin:4px 0 0;font-size:14.5px;font-weight:500;line-height:1.4}
+@media(max-width:820px){#three .r3{grid-template-columns:1fr}}
+.fine{font-size:13px;color:#8b95a1!important;margin:6px 0 0}
+.sbody>p{margin:0;font-size:17px;line-height:1.65;max-width:820px}
+.sbody{display:flex;flex-direction:column;gap:6px}
+.dotnav{position:fixed;right:18px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:9px;z-index:6}
+.dotnav button{width:9px;height:9px;border-radius:50%;border:0;padding:0;background:var(--bar);cursor:pointer;transition:transform .2s,background .2s}
+.dotnav button.on{background:var(--blue);transform:scale(1.6)}
+@media(min-width:1000px){
+  html.snap{scroll-snap-type:y mandatory}
+  html.snap main>.card{scroll-snap-align:start;scroll-snap-stop:always;min-height:calc(var(--vh,100vh) - var(--barh,70px) - 26px);justify-content:center;box-sizing:border-box}
+  html.snap main{gap:26px;padding-bottom:26px}
+  html.snap main>.card>*{zoom:var(--z,1)}
+  html.snap .dotnav{display:flex}
+  html.snap main>header.card h1{font-size:38px;line-height:1.3}
+  html.snap main>header.card>.sub{font-size:17px}
+  #learn .points li{font-size:19px;line-height:1.6}
+}
+@media(prefers-reduced-motion:no-preference){
+  html.fx main>.card>*{opacity:0;transform:translateY(34px);transition:opacity .55s ease,transform .7s cubic-bezier(.16,1,.3,1)}
+  html.fx main>.card.in>*{opacity:1;transform:none}
+  html.fx main>.card.in>*:nth-child(2){transition-delay:.1s}
+  html.fx main>.card.in>*:nth-child(3){transition-delay:.2s}
+  html.fx main>.card.in>*:nth-child(4){transition-delay:.3s}
+  html.fx main>.card.in>*:nth-child(n+5){transition-delay:.4s}
+  html.fx .hb .tr i,html.fx .cp .tr{transform-origin:left;transition:transform .9s cubic-bezier(.16,1,.3,1)}
+  html.fx .card:not(.in) .hb .tr i,html.fx .card:not(.in) .cp .tr{transform:scaleX(0)}
+  html.fx .hb:nth-child(n) .tr i{transition-delay:calc(.35s + var(--i,0) * .05s)}
+  html.fx .mp-row>*,html.fx .mp-swap>div>*,html.fx .r3 a,html.fx .grp>div,html.fx .fam,html.fx .why>div,html.fx .why2>div,html.fx .dot-table tr,html.fx .sc,html.fx .rc,html.fx .qz,html.fx .list .row,html.fx .points li{transition:opacity .5s ease,transform .6s cubic-bezier(.16,1,.3,1);transition-delay:calc(.25s + var(--i,0) * .09s)}
+  html.fx .card:not(.in) .mp-row>*,html.fx .card:not(.in) .mp-swap>div>*,html.fx .card:not(.in) .r3 a,html.fx .card:not(.in) .grp>div,html.fx .card:not(.in) .fam,html.fx .card:not(.in) .why>div,html.fx .card:not(.in) .why2>div,html.fx .card:not(.in) .sc,html.fx .card:not(.in) .rc,html.fx .card:not(.in) .qz,html.fx .card:not(.in) .list .row,html.fx .card:not(.in) .points li{opacity:0;transform:translateY(22px) scale(.97)}
+  html.fx .card:not(.in) .dot-table tr{opacity:0;transform:translateX(-18px)}
+  html.fx .card:not(.in) .mp-ar{opacity:0;transform:translateX(-14px)}
+  html.fx #three .du .tr i{transform-origin:left;transition:transform 1s cubic-bezier(.16,1,.3,1) .45s}
+  html.fx .card:not(.in) #three .du .tr i,html.fx #three:not(.in) .du .tr i{transform:scaleX(0)}
+  html.fx .r3 strong{display:block;transition:transform .6s cubic-bezier(.34,1.56,.64,1) .5s;transform-origin:left}
+  html.fx .card:not(.in) .r3 strong{transform:scale(.6)}
+}
+main{max-width:1040px}.bar-in,.subbar{max-width:1040px}
+.card>.sub,.step p,.points,.how,.note-line{max-width:780px}
+.chart{max-width:820px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px}.pair .chart{max-width:none}
+@media(max-width:900px){.pair{grid-template-columns:1fr}}
+@media(min-width:1000px){
+  #page-verify [id$="_3"] .sbody:has(>ul.points):not(:has(.pair)){display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);column-gap:32px;align-items:start}
+  #page-verify [id$="_3"] .sbody:has(>ul.points):not(:has(.pair))>*{grid-column:1}
+  #page-verify [id$="_3"] .sbody:has(>ul.points):not(:has(.pair))>ul.points{grid-column:2;grid-row:1/span 30;margin-top:0}
+}
+.card{padding:36px 40px}
+@media(max-width:700px){.card{padding:24px 20px}}
+.stat span,.row .k,.claim b,figcaption small,th,.small,.how,.kv span,summary{font-size:15px}
+.chart text{font-size:13px}
+.row .t{font-weight:700}.row .d{font-size:15px}
+.eyebrow{font-size:14px}
+.ic{width:34px;height:16px;flex:none;vertical-align:-3px;margin-right:6px}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.jump a{border:1px solid var(--grid);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600;text-decoration:none;color:var(--ink)}
+.fams{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.fam{border:1px solid var(--grid);border-radius:14px;padding:14px 10px;text-align:center}
+.fam .ic{width:56px;height:27px;display:block;margin:0 auto 8px}
+.fam b{font-size:16px}.fam p{margin:6px 0 0;font-size:14px;line-height:1.45}
+.dot-table th{font-size:14px;font-weight:700;text-align:left;vertical-align:bottom}
+.dot-table th[scope=row]{white-space:nowrap;font-weight:600}
+.dot-table td{white-space:nowrap}.dot-table td,.dot-table th{padding-left:4px;padding-right:4px}.dot-table .ic{width:28px}
+.dots{display:inline-flex;gap:3px;vertical-align:middle}
+.dots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--bar);box-sizing:border-box}
+.dots i.on{background:var(--blue);border-color:var(--blue)}
+.rk{font-size:11.5px;border-radius:6px;padding:2px 5px;margin-left:4px;font-weight:700;background:var(--blue);color:#fff}
+.rk.w{background:none;border:1.5px solid var(--ink);color:var(--ink)}
+.grp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.grp>div{border:1px solid var(--grid);border-radius:14px;padding:14px;display:flex;flex-direction:column}
+.grp>.g0{border-color:var(--blue)}
+.grp b{font-size:16px}.grp p{margin:6px 0 10px;font-size:14.5px;line-height:1.5}
+.grp .mem{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600;margin-bottom:10px}
+.grp .mem span{display:flex;align-items:center}
+.grp em{font-style:normal;margin-top:auto;font-size:13.5px;font-weight:700;border-top:1px solid var(--grid);padding-top:8px}
+details.more{margin-top:12px}details.more>summary{font-weight:700;cursor:pointer;font-size:15px;padding:6px 0}
+.hbs{display:grid;gap:6px;margin-top:4px}
+.hb,.hb-head,.cp{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,2.3fr) minmax(0,1.05fr);align-items:center;gap:10px;font-size:14px}
+.hb-head{font-size:13.5px;font-weight:700;margin-bottom:2px}
+.hb .nm,.cp .nm{display:flex;align-items:center;font-weight:600;white-space:nowrap}
+.hb .tr{height:18px;display:block}
+.hbs.log .tr{background-image:linear-gradient(to right,var(--grid) 1px,transparent 1px)}
+.hb .tr i{display:block;height:100%;background:var(--bar);border-radius:0 4px 4px 0;min-width:6px}
+.hb.best .tr i{background:var(--blue)}
+.hb .vl{white-space:nowrap;font-size:13.5px}.hb .vl b{display:inline-block;min-width:50px;font-size:15px}.hb.best .vl b{color:var(--blue)}
+.cps{margin-top:14px;display:grid;gap:6px}
+.cp .tr{display:flex;height:18px;gap:2px}.cp .tr i,.cp-legend i{display:block;height:100%;border-radius:3px}
+.cp i.d,.cp-legend i.d{background:var(--blue)}.cp i.x,.cp-legend i.x{background:var(--bar)}
+.cp-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;font-weight:600;margin-bottom:4px}
+.cp-legend span{display:flex;align-items:center;gap:6px}.cp-legend i{width:14px;height:14px}
+.cps p{margin:6px 0 0;font-size:14.5px}
+.demo{margin-top:14px;display:grid;gap:10px;border:1px solid var(--grid);border-radius:14px;padding:14px}
+.lane{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,2.2fr) minmax(0,1fr);align-items:center;gap:10px;font-size:14px}
+.lane .lb{font-weight:600}.lane .ct{font-weight:700;font-variant-numeric:tabular-nums}
+.cells{display:flex;gap:3px;padding:12px 0}
+.cells i{flex:1;max-width:34px;aspect-ratio:1;border:1.5px solid var(--ink);border-radius:4px;box-sizing:border-box;transition:background .12s}
+.cells i.empty{border-style:dashed;border-color:var(--bar)}
+.cells i.tg{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--blue)}
+.cells i.seen{background:var(--bar)}.cells i.on{background:var(--blue);border-color:var(--blue)}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.why>div{border:1px solid var(--grid);border-radius:14px;padding:14px 16px}
+.why>div:last-child{border-color:var(--blue)}
+.why b{font-size:15px}.why p{margin:6px 0 0;font-size:15px;line-height:1.55}
+.note-line{font-size:15px;margin:12px 0 0}
+.scs{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.sc{border:1px solid var(--grid);border-radius:14px;padding:16px}
+.sc h3{margin:0 0 6px;font-size:17px;display:flex;align-items:center}.sc p{margin:0;font-size:15px;line-height:1.55}
+.rkchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.rkchips span{border:1px solid var(--grid);border-radius:8px;padding:4px 8px;font-size:13px;font-weight:600}
+.rkchips .b1{background:var(--blue);border-color:var(--blue);color:#fff}
+.rkchips .bl{border-color:var(--ink);border-width:2px}
+.qz{border:1px solid var(--grid);border-radius:14px;padding:16px;margin-top:10px}
+.qz .q{margin:0 0 10px;font-size:16px;line-height:1.5}
+.qz .opts{display:flex;flex-wrap:wrap;gap:8px}
+.qz button{font:inherit;font-size:15px;font-weight:600;color:var(--ink);background:var(--surface);border:1.5px solid var(--grid);border-radius:12px;padding:10px 14px;cursor:pointer}
+.qz button:hover{border-color:var(--ink)}
+.qz button.ok{background:var(--blue);border-color:var(--blue);color:#fff}
+.qz button.pick:not(.ok){border-color:var(--ink);text-decoration:line-through}
+.qz .fb{margin:12px 0 0;font-size:15px;line-height:1.55}
+@media(max-width:700px){.fams{grid-template-columns:1fr 1fr}.grp,.why,.scs{grid-template-columns:1fr}
+ .hb,.hb-head,.cp,.lane{grid-template-columns:1fr;gap:3px}.hb-head span:first-child{display:none}.hb,.cp{margin-bottom:6px}}
+
+.stage{gap:0}.stage li{border:0;padding:0;opacity:.35;font-size:16px;font-weight:700}
+.stage li+li::before{content:'›';margin:0 10px}
+.stage li i{display:none}.stage li.on{opacity:1;color:var(--blue)}.stage li.done{opacity:.35}
+.where{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.where>b{font-size:18px;color:var(--blue);font-weight:800}
+.where .stage li.on{color:var(--ink);text-decoration:underline;text-decoration-color:var(--blue);text-decoration-thickness:3px;text-underline-offset:6px}
+.agenda{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-wrap:wrap;align-items:flex-start;font-size:17px;font-weight:700;counter-reset:ag}
+.agenda li{counter-increment:ag;display:flex;flex-direction:column}
+.agenda li::before{content:counter(ag);color:var(--blue);font-size:14px;margin-bottom:2px}
+.agenda li+li{margin-left:26px;padding-left:26px;border-left:1px solid var(--grid)}
+.agenda span{font-weight:500;font-size:14.5px;margin-top:4px}
+.points.big li{font-size:21px;line-height:1.6;margin-bottom:10px}
+.rkline{margin:10px 0!important;font-size:14.5px!important;font-weight:600}
+.rkline .b1{color:var(--blue);font-weight:800}.rkline .bl{font-weight:800;text-decoration:underline}
+
+.dots i.on{background:#8b95a1;border-color:#8b95a1}
+.dots.top i.on{background:var(--blue);border-color:var(--blue)}
+.dots.low i.on{background:var(--s2);border-color:var(--s2)}
+.dots i{width:12px;height:12px}
+.lg{letter-spacing:1px}.lg.top{color:var(--blue)!important}.lg.low{color:var(--s2)!important}
+
+.fams{gap:12px}.fam{padding:22px 12px}
+.fam .ic{width:84px;height:40px;margin-bottom:14px}
+.fam b{font-size:21px}.fam p{font-size:16.5px;line-height:1.5;text-wrap:balance;margin-top:10px}
+.fam p+p{font-weight:700}
+
+.fam{display:flex;flex-direction:column;align-items:center}
+.fam p:first-of-type{min-height:3em}
+.eg{display:flex;align-items:center;gap:8px;width:100%;margin:14px 0 2px;font-size:13.5px;font-weight:800;color:var(--blue)!important}
+.eg span{color:var(--blue)!important}
+.eg::before,.eg::after{content:'';flex:1;height:1px;background:var(--grid)}
+.fam .eg+p{margin-top:8px}
+
+.fams .eg{grid-column:1/-1;margin:8px 0 0;font-size:15px}
+.fam p:first-of-type{min-height:0}
+.ana{text-align:center;font-size:17.5px;font-weight:700;line-height:1.45;text-wrap:balance;padding:0 6px}
+@media(max-width:700px){.fams .eg,.ana{display:none}}
+
+main>.card{position:relative}
+.stage.top{position:absolute;top:30px;left:40px;margin:0}
+.stage.top li{font-size:15px}
+.sbody>p.lead{font-size:21px;font-weight:600;line-height:1.5;margin-bottom:8px}
+.why p{font-size:17px!important}
+
+html.snap main>.card>.stage.top{zoom:1}
+.stage.top li{font-size:17px}
+
+.why2{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:14px}
+.wy{border:1px solid var(--grid);border-radius:18px;padding:24px;border-top-width:6px;display:flex;flex-direction:column;gap:12px}
+.wy.lo{border-top-color:var(--s2)}.wy.hi{border-top-color:var(--blue)}
+.wy em{font-style:normal;font-size:15px;font-weight:800}
+.wy.lo em{color:var(--s2)!important}.wy.hi em{color:var(--blue)!important}
+.wy .who{display:flex;align-items:center;gap:10px}
+.wy .who .ic{width:60px;height:29px;margin:0}
+.wy .who b{font-size:22px;font-weight:800}
+.wy .num strong{display:block;font-size:44px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
+.wy.hi .num strong,.wy.hi .num strong small{color:var(--blue)!important}
+.wy .num strong small{font-size:20px;font-weight:700;margin-left:4px}
+.wy .num span{display:block;font-size:14.5px;font-weight:500;margin-top:4px}
+.wy p{margin:0;font-size:18px;font-weight:600;line-height:1.5;border-top:1px solid var(--grid);padding-top:12px}
+.why2 .gap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:86px}
+.why2 .gap b{font-size:22px;font-weight:800}.why2 .gap span{font-size:14px;font-weight:600}
+@media(max-width:700px){.why2{grid-template-columns:1fr}}
+
+.sbody>p.fine{font-size:13px;line-height:1.5;margin-top:10px}
+
+.rc{border:1px solid var(--grid);border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+.rc .top{display:flex;align-items:center;gap:10px}
+.rc .top em{font-style:normal;font-size:15px;font-weight:800;color:var(--blue)!important;min-width:34px}
+.rc .top .ic{width:48px;height:23px;margin:0}
+.rc .top b{font-size:20px;font-weight:800}
+.cells4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cells4>div{border:1px solid var(--grid);border-radius:12px;padding:10px 8px;text-align:center}
+.cells4 span{display:block;font-size:13px;font-weight:600}
+.cells4 b{display:block;font-size:20px;font-weight:800;margin-top:2px}
+.cells4 .b1{border-color:var(--blue)}.cells4 .b1 b{color:var(--blue)!important}
+.cells4 .bl{border-color:var(--s2)}.cells4 .bl b{color:var(--s2)!important}
+.rc p{margin:0;font-size:16.5px;font-weight:600;line-height:1.45}
+
+/* 토스 방식: 테두리와 색 띠 대신 옅은 바탕색으로 영역을 나눈다 */
+.gb>div{border:0!important;border-radius:18px;padding:20px 22px;background:#f7f8fa}
+.gb .g{background:#e8f3ff!important}.gb .b{background:#fff4e6!important}
+.gb .b em,.wy.lo em,.cells4 .bl b{color:#e8590c!important}
+.wy{border:0;border-radius:20px;padding:26px}
+.wy.lo{background:#fff4e6}.wy.hi{background:#e8f3ff}
+.wy p{border-top-color:rgba(0,27,55,.08)}
+.rc{border:0;background:#f7f8fa;border-radius:20px}
+.cells4>div{border:0;background:#fff}
+.cells4 .b1{background:#e8f3ff}.cells4 .bl{background:#fff4e6}
+.grp>div{border:0;background:#f7f8fa;border-radius:18px;padding:18px}
+.grp>.g0{background:#e8f3ff}
+.grp em{border-top-color:rgba(0,27,55,.08)}
+.fam{border:0;background:#f7f8fa;border-radius:20px}
+.dg,.demo{border:0!important;background:#f7f8fa;border-radius:20px}
+table.grid td{background:#fff}
+
+.claim1{font-size:19px;font-weight:700;margin:6px 0 0;color:var(--blue)!important}
+.card h2 .ic{width:52px;height:25px;margin-right:12px;vertical-align:-2px}
+.dg{border:1px solid var(--grid);border-radius:16px;padding:20px;display:grid;gap:12px}
+.dgr{display:grid;grid-template-columns:108px 1fr;align-items:center;gap:12px}
+.dgr .rl{font-size:15px;font-weight:700}
+.cls{display:flex;flex-wrap:wrap;align-items:center;gap:0}
+.cl{border:1.5px solid var(--ink);padding:9px 12px;font-size:15.5px;font-weight:600;white-space:nowrap;margin-left:-1.5px;background:var(--surface)}
+.cl:first-child{margin-left:0}
+.cl b{font-weight:800}.cl i{font-style:normal;color:var(--blue)!important;font-weight:800}
+.cl.e{border-style:dashed;border-color:var(--bar);color:var(--bar)!important;font-weight:500}
+.cl.new{border:1.5px dashed var(--blue);color:var(--blue)!important;margin-left:10px}
+.cls:has(.new){flex-wrap:nowrap}.cls:has(.new) .cl{padding:9px 8px;font-size:15px}
+.cl.moved{border-color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)}
+.cl.plain{border:0;padding:4px 18px 4px 0;margin:0;font-weight:600}
+.grp1{display:inline-flex;margin-right:12px}
+.cls.scatter .cl,.dgr .ar+.cl,.cl+.ar{margin-left:0}
+.cls.scatter{gap:8px}.cls.scatter .cl{border-radius:8px}
+.cls.scatter .cl:nth-of-type(2){transform:translateY(-7px)}.cls.scatter .cl:nth-of-type(1){transform:translateY(6px)}
+.ar{font-size:20px;font-weight:700;margin:0 8px}
+.ar+.cl{border-radius:8px}.cls:has(.ar) .cl{border-radius:8px;margin-left:0}
+.tree{width:100%;max-width:560px;display:block;margin:0 auto;color:var(--ink)}
+table.grid{border-collapse:collapse;margin:0 auto;font-size:16px;width:auto}
+table.grid th{padding:8px 16px;font-weight:700;border:0}
+table.grid td{width:92px;height:44px;border:1.5px solid var(--ink);text-align:center;font-weight:800;color:var(--blue)!important}
+table.grid td:not(.f){border-style:dashed;border-color:var(--bar)}
+.gb{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gb>div{border-radius:14px;padding:16px 18px;border:1px solid var(--grid);border-left-width:5px}
+.gb .g{border-left-color:var(--blue)}.gb .b{border-left-color:var(--s2)}
+.gb em{display:block;font-style:normal;font-size:14px;font-weight:800;margin-bottom:6px}
+.gb .g em{color:var(--blue)!important}.gb .b em{color:var(--s2)!important}
+.gb b{display:block;font-size:21px;font-weight:800;line-height:1.3}
+.gb p{margin:6px 0 0;font-size:16px;line-height:1.5}
+@media(max-width:700px){.gb{grid-template-columns:1fr}.dgr{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="bar-in">
+    <b>자료구조 실험</b>
+    <nav class="tabs" aria-label="페이지">
+      <a href="#about" id="tab-about">개요</a><a href="#rank" id="tab-rank">자료구조 순위</a><a href="#verify" id="tab-verify">가설 확인</a><a href="#summary" id="tab-summary">측정 방법</a>
+    </nav>
+  </div>
+  <div class="subbar" id="subbar" hidden><nav class="chips" aria-label="비교 바로가기">
+    <a href="#trav">순회</a><a href="#mem">메모리</a><a href="#rw">읽기·삽입</a><a href="#look">검색</a><a href="#hash">해시 구조</a><a href="#topk">Top-K</a><a href="#cache">캐시</a><a href="#builtin">내장·직접</a><a href="#verdict">가설 판정</a>
+  </nav></div>
+</div>
+
+<main class="page" id="page-about">
+<header class="card">
+  <div class="head">
+    <div class="eyebrow">자료구조 팀 프로젝트 · 개요</div>
+    <h1>영화 추천 시스템에서<br>자료구조 선택이 얼마나 중요한지 쟀어요</h1>
+  </div>
+  <p class="sub">Netflix 의 실제 평점 약 1억 건으로 추천 시스템을 만들고, 그 안에서 쓰는 자료구조만 바꿔 가며 시간과 메모리를 비교한 프로젝트예요.</p>
+</header>
+<section class="card" id="map">
+<style>
+.mp{color:var(--ink);margin-top:14px}
+.mp *{color:var(--ink)}
+.mp-row{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,3.2fr) 30px minmax(0,1fr);align-items:stretch;gap:8px}
+.mp-box{border:1.5px solid var(--grid);border-radius:20px;padding:22px 14px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.mp-box>b{font-size:18px;line-height:1.35}
+.mp-box.main{border:3px solid var(--blue);padding:20px}
+.mp-box.main>b{font-size:22px}
+.mp-ar{font-size:30px;display:grid;place-items:center}
+.mp-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mp-steps div{border:1.5px solid var(--grid);border-radius:14px;padding:14px 6px;font-size:17px;font-weight:700}
+.mp-steps span{display:block;font-size:14px;font-weight:500;margin-top:4px}
+.mp-stars{font-size:15px;line-height:1.5;letter-spacing:1px;font-variant-numeric:tabular-nums}
+.mp-list{display:grid;gap:7px;padding:0 18px}
+.mp-list i{display:block;height:9px;border-radius:5px;background:var(--bar)}
+.mp-list i:first-child{background:var(--blue)}
+.mp-swap{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,3.2fr) 30px minmax(0,1fr);gap:8px}
+.mp-swap>div{grid-column:3;text-align:center}
+.mp-v{font-size:28px;line-height:1;margin:10px 0}
+.mp-chip{border:2.5px dashed var(--blue);border-radius:20px;padding:18px 14px}
+.mp-chip>b{display:block;font-size:20px;margin-bottom:14px}
+.mp-chip .ics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mp-chip .ics span{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:17px;font-weight:700}
+.mp-chip .ics small{font-size:14.5px;font-weight:500}
+.mp-chip .ic{width:72px;height:35px;margin:0}
+.mp-out{font-size:20px;font-weight:700}
+@media(max-width:820px){.mp-row,.mp-swap{grid-template-columns:1fr}.mp-swap>div{grid-column:1}.mp-ar{transform:rotate(90deg)}.mp-v.up{visibility:hidden;margin:0;height:14px}.mp-chip>b::before{content:'프로그램 안에서 '}.mp-chip .ics{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.mp-steps{grid-template-columns:1fr}}
+.dt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.dt>div{border:1px solid var(--grid);border-radius:14px;padding:16px 18px;overflow-x:auto}
+.dt b{font-size:16px}
+.dt table{width:100%;border-collapse:collapse;margin-top:6px;font-size:15px}
+.dt th,.dt td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--grid);white-space:nowrap;font-variant-numeric:tabular-nums}
+.r3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.r3 a{display:flex;flex-direction:column;gap:8px;border:1px solid var(--grid);border-radius:16px;padding:20px;text-decoration:none;color:var(--ink);font-size:16px}
+.r3 a{gap:12px}.r3 b{font-weight:700;font-size:16px}.r3 strong{font-size:25px;color:var(--blue);font-weight:800;line-height:1.35;text-wrap:balance}.r3 span{font-size:19px;font-weight:700;color:var(--ink)}
+@media(max-width:820px){.dt,.r3{grid-template-columns:1fr}}
+</style>
+  <div class="head"><div class="eyebrow">프로젝트 지도</div><h2>프로그램은 그대로 두고 자료구조만 바꿨어요</h2></div>
+  <div class="mp">
+    <div class="mp-row">
+      <div class="mp-box"><b>별점 1억 개</b><div class="mp-stars">★★★★☆<br>★★☆☆☆<br>★★★★★</div></div>
+      <div class="mp-ar">→</div>
+      <div class="mp-box main"><b>추천 프로그램</b>
+        <div class="mp-steps"><div>① 저장<span>별점 담아 두기</span></div><div>② 읽기·넣기<span>꺼내 읽고, 새로 넣기</span></div><div>③ 10편 뽑기<span>점수 높은 10편 고르기</span></div></div></div>
+      <div class="mp-ar">→</div>
+      <div class="mp-box"><b>추천 영화 10편</b><div class="mp-list"><i></i><i style="width:82%"></i><i style="width:66%"></i><i style="width:50%"></i></div></div>
+    </div>
+    <div class="mp-swap"><div>
+      <div class="mp-v up">↑</div>
+      <div class="mp-chip"><b>자료구조만 갈아 끼움</b>
+        <div class="ics"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>배열<small>칸이 붙어 있음</small></span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트<small>쪽지로 이음</small></span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시<small>번호로 바로 감</small></span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>트리<small>반씩 줄여 감</small></span></div></div>
+      <div class="mp-v">↓</div>
+      <div class="mp-out">측정한 것: 시간 복잡도 · 공간 복잡도</div>
+    </div></div>
+  </div>
+</section>
+
+<section class="card" id="data">
+  <div class="head"><h2>데이터는 이렇게 생겼어요</h2></div>
+  <p class="sub">넷플릭스가 공개한 실제 별점이에요. 48만 명이 영화 1만 6천 편에 남겼어요.</p>
+  <div class="dt">
+    <div><b>별점 표 · 약 1억 줄</b>
+      <table><tr><th>누가</th><th>어떤 영화에</th><th>몇 점</th><th>언제</th></tr>
+      <tr><td>102번</td><td>1번</td><td>★ 3</td><td>2005-07-12</td></tr><tr><td>102번</td><td>3번</td><td>★ 5</td><td>2005-07-12</td></tr><tr><td>233번</td><td>1번</td><td>★ 4</td><td>2004-11-03</td></tr></table></div>
+    <div><b>영화 표 · 약 1만 6천 줄</b>
+      <table><tr><th>번호</th><th>개봉</th><th>제목</th><th>장르</th></tr>
+      <tr><td>1번</td><td>2003</td><td class="e">Dinosaur Planet</td><td>다큐</td></tr><tr><td>2번</td><td>2004</td><td class="e">Isle of Man TT 2004 Review</td><td>스포츠</td></tr><tr><td>3번</td><td>1997</td><td class="e">Character</td><td>드라마</td></tr></table></div>
+  </div>
+</section>
+
+<section class="card" id="three">
+  <div class="head"><h2>결과 세 줄</h2></div>
+  <div class="r3">
+    <a href="#r_mem"><div class="lab"><b>① 저장</b><span>공간</span></div>
+      <div class="duels"><div class="dset"><div class="du win"><span class="nm">배열</span><span class="tr"><i style="width:12.4%"></i></span><span class="vl">0.5GB</span></div><div class="du"><span class="nm">해시</span><span class="tr"><i style="width:100.0%"></i></span><span class="vl">4.0GB</span></div></div></div>
+      <div class="big"><strong><span data-count="8">8</span>배</strong><p>배열이 더 작아요</p></div></a>
+    <a href="#rw"><div class="lab"><b>② 읽기 · 넣기</b><span>시간</span></div>
+      <div class="duels"><div class="dset"><em>읽기</em><div class="du win"><span class="nm">배열</span><span class="tr"><i style="width:1.2%"></i></span><span class="vl">1</span></div><div class="du"><span class="nm">해시</span><span class="tr"><i style="width:100.0%"></i></span><span class="vl">360</span></div></div><div class="dset"><em>넣기</em><div class="du"><span class="nm">배열</span><span class="tr"><i style="width:100.0%"></i></span><span class="vl">1,700</span></div><div class="du win"><span class="nm">해시</span><span class="tr"><i style="width:1.2%"></i></span><span class="vl">1</span></div></div></div>
+      <div class="big"><strong>결과 반전</strong><p>읽기는 배열, 넣기는 해시</p></div></a>
+    <a href="#topk"><div class="lab"><b>③ 10편 뽑기</b><span>시간</span></div>
+      <div class="duels"><div class="dset"><div class="du win"><span class="nm">힙</span><span class="tr"><i style="width:2.4%"></i></span><span class="vl">1</span></div><div class="du"><span class="nm">정렬</span><span class="tr"><i style="width:100.0%"></i></span><span class="vl">42</span></div></div></div>
+      <div class="big"><strong><span data-count="42">42</span>배</strong><p>힙이 더 빨라요</p></div></a>
+  </div>
+</section>
+
+<section class="card">
+  <div class="head"><h2>예상한 것과 실제 결과</h2></div>
+  <div class="list">
+    <a class="row" href="#mem"><div class="tx"><div class="t">예상: 빈틈없이 담으면 공간이 수십 배 준다</div><div class="d">결과: 8배 줄었어요 (0.5GB 대 4.0GB)</div></div><span class="badge part">일부 맞음</span></a>
+    <a class="row" href="#trav"><div class="tx"><div class="t">예상: 붙어 있는 데이터가 흩어진 데이터보다 빨리 읽힌다</div><div class="d">결과: 100배 이상 빨랐어요</div></div><span class="badge good">맞음</span></a>
+    <a class="row" href="#rw"><div class="tx"><div class="t">예상: 읽기에 좋은 방법과 넣기에 좋은 방법은 다르다</div><div class="d">결과: 맞지만, 둘 다 잘하는 방법도 있었어요</div></div><span class="badge part">일부 맞음</span></a>
+    <a class="row" href="#topk"><div class="tx"><div class="t">예상: 10편만 고를 땐 전부 줄 세울 필요가 없다</div><div class="d">결과: 42배 빨랐어요</div></div><span class="badge good">맞음</span></a>
+    <a class="row" href="#builtin"><div class="tx"><div class="t">예상: 직접 만든 것보다 언어에 들어 있는 것이 빠르다</div><div class="d">결과: Python 은 맞고, C++ 은 직접 만든 것이 더 빨랐어요</div></div><span class="badge part">일부 맞음</span></a>
+    <a class="row" href="#cache"><div class="tx"><div class="t">예상: 추천 결과를 조금만 기억해 둬도 충분하다</div><div class="d">결과: 단골이 자주 올 때만 그랬어요</div></div><span class="badge cond">조건부</span></a>
+  </div>
+</section>
+
+<section class="card" id="learn">
+  <div class="head"><h2>알게 된 것</h2></div>
+  <ul class="points">
+    <li><span><b>모든 면에서 1등인 정리 방법은 없어요.</b> 하는 일이 바뀌면 순위가 뒤집혀요.</span></li>
+    <li><span><b>데이터가 붙어 있느냐 흩어져 있느냐가 중요해요.</b> 같은 일을 하는데 100배 넘게 차이가 났어요.</span></li>
+    <li><span><b>직접 만들지 말지는 언어에 달렸어요.</b> Python 은 들어 있는 것을 쓰는 게 낫고, C++ 은 직접 만든 것이 최대 9배 빨랐어요.</span></li>
+    <li><span><b>이 데이터에는 "영화별로 칸 나누기"가 가장 무난해요.</b> 읽기와 넣기가 모두 빠르고 공간도 두 번째로 적게 써요.</span></li>
+  </ul>
+  <p class="fine">모든 숫자는 가상 서버(2코어, 8GB)에서 잰 값이에요. 팀 PC 에서는 아직 다시 재지 않았어요.</p>
+</section>
+</main>
+
+<main class="page" id="page-rank" hidden>
+<header class="card">
+  <div class="head"><div class="eyebrow">자료구조 순위</div><h1>모든 일을 잘하는<br>자료구조는 없어요</h1></div>
+  <p class="sub">같은 평점 1천만 건을 11가지 방법으로 담고 네 가지 일을 시켰어요. 일이 바뀔 때마다 1등과 꼴찌가 바뀌었어요.</p>
+
+</header>
+<section class="card" id="r_fam">
+  <div class="head"><div class="eyebrow">먼저 알아 둘 것</div><h2>자료구조는 다섯 가지 모양이에요</h2></div>
+  <p class="sub">11가지 자료구조는 모두 이 다섯 모양 중 하나예요. 다음 장부터 하나씩 자세히 볼게요.</p>
+  <div class="fams"><div class="fam"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg><b>배열</b><p>칸이 한 줄로 붙어 있어요</p></div><div class="fam"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg><b>연결 리스트</b><p>흩어진 칸을 쪽지로 이어요</p></div><div class="fam"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg><b>트리</b><p>갈림길로 반씩 줄여 가요</p></div><div class="fam"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg><b>해시</b><p>번호로 바로 그 칸에 가요</p></div><div class="fam"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg><b>2차원 표</b><p>모든 칸을 미리 만들어 둬요</p></div><div class="eg"><span>일상에서 비슷한 것</span></div><div class="ana">책장에 나란히 꽂은 책</div><div class="ana">쪽지 따라 보물찾기</div><div class="ana">스무고개</div><div class="ana">번호표가 붙은 사물함</div><div class="ana">빈칸이 가득한 출석부</div></div>
+</section>
+<section class="card" id="r_s0"><div class="head"><div class="where"><b>자료구조 소개</b></div><h2>같은 평점 5개를<br>아홉 가지 방법으로 담아 볼게요</h2></div><div class="dg"><div class="dgr"><span class="rl">들어온 순서</span><div class="cls"><span class="cl "><b>B</b> 영화3 <i>★5</i></span><span class="cl "><b>A</b> 영화1 <i>★3</i></span><span class="cl "><b>C</b> 영화1 <i>★5</i></span><span class="cl "><b>A</b> 영화3 <i>★2</i></span><span class="cl "><b>B</b> 영화2 <i>★4</i></span></div></div></div><p class="sub">칸 하나가 평점 1건이에요. <b>B 영화3 ★5</b> 는 "사람 B 가 영화 3 에 별 5개를 줬다"는 뜻이에요.</p></section><section class="card" id="r_s1"><div class="head"><div class="where"><b>자료구조 소개 1/9</b></div><h2><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬 안 한 배열</h2><p class="claim1">들어온 순서 그대로 한 줄로 이어 붙여요</p></div><div class="dg"><div class="dgr"><span class="rl">한 줄</span><div class="cls"><span class="cl "><b>B</b> 영화3 <i>★5</i></span><span class="cl "><b>A</b> 영화1 <i>★3</i></span><span class="cl "><b>C</b> 영화1 <i>★5</i></span><span class="cl "><b>A</b> 영화3 <i>★2</i></span><span class="cl "><b>B</b> 영화2 <i>★4</i></span><span class="cl new">+ 새 평점</span></div></div></div><div class="gb"><div class="g"><em>잘해요</em><b>삽입</b><p>맨 뒤에 붙이면 끝나요.</p></div><div class="b"><em>못해요</em><b>검색</b><p>순서가 없어서 처음부터 하나씩 확인해야 해요.</p></div></div></section><section class="card" id="r_s2"><div class="head"><div class="where"><b>자료구조 소개 2/9</b></div><h2><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬한 배열</h2><p class="claim1">사람, 영화 순서로 줄을 세워서 한 줄로 담아요</p></div><div class="dg"><div class="dgr"><span class="rl">한 줄</span><div class="cls"><span class="cl "><b>A</b> 영화1 <i>★3</i></span><span class="cl "><b>A</b> 영화3 <i>★2</i></span><span class="cl "><b>B</b> 영화2 <i>★4</i></span><span class="cl "><b>B</b> 영화3 <i>★5</i></span><span class="cl "><b>C</b> 영화1 <i>★5</i></span></div></div></div><div class="gb"><div class="g"><em>잘해요</em><b>검색</b><p>가운데부터 반씩 줄여 가며 찾아요.</p></div><div class="b"><em>못해요</em><b>삽입</b><p>끼워 넣을 자리 뒤의 칸을 전부 밀어야 해요.</p></div></div></section><section class="card" id="r_s3"><div class="head"><div class="where"><b>자료구조 소개 3/9</b></div><h2><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>영화별 배열</h2><p class="claim1">영화마다 서랍을 하나씩 두고, 그 안에 한 줄로 담아요</p></div><div class="dg"><div class="dgr"><span class="rl">영화 1 서랍</span><div class="cls"><span class="cl "><b>A</b> <i>★3</i></span><span class="cl "><b>C</b> <i>★5</i></span><span class="cl e">빈칸</span></div></div><div class="dgr"><span class="rl">영화 2 서랍</span><div class="cls"><span class="cl "><b>B</b> <i>★4</i></span></div></div><div class="dgr"><span class="rl">영화 3 서랍</span><div class="cls"><span class="cl "><b>B</b> <i>★5</i></span><span class="cl "><b>A</b> <i>★2</i></span><span class="cl e">빈칸</span><span class="cl e">빈칸</span></div></div></div><div class="gb"><div class="g"><em>잘해요</em><b>순회, 삽입</b><p>서랍 안이 붙어 있고, 넣을 때는 맨 뒤에 붙여요.</p></div><div class="b"><em>못해요</em><b>검색</b><p>서랍 안을 차례로 확인해야 해요.</p></div></div></section><section class="card" id="r_s4"><div class="head"><div class="where"><b>자료구조 소개 4/9</b></div><h2><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</h2><p class="claim1">서랍 없이 전부 한 줄로 붙이고, 영화가 바뀌는 자리만 적어 둬요</p></div><div class="dg"><div class="dgr"><span class="rl">한 줄</span><div class="cls"><span class="grp1"><span class="cl "><b>A</b> <i>★3</i></span><span class="cl "><b>C</b> <i>★5</i></span></span><span class="grp1"><span class="cl "><b>B</b> <i>★4</i></span></span><span class="grp1"><span class="cl "><b>A</b> <i>★2</i></span><span class="cl "><b>B</b> <i>★5</i></span></span></div></div><div class="dgr"><span class="rl">칸막이</span><div class="cls"><span class="cl plain">영화 1 은 0번 칸부터</span><span class="cl plain">영화 2 는 2번 칸부터</span><span class="cl plain">영화 3 은 3번 칸부터</span></div></div></div><div class="gb"><div class="g"><em>잘해요</em><b>공간 복잡도, 순회</b><p>빈칸 없이 전부 붙어 있어요.</p></div><div class="b"><em>못해요</em><b>삽입</b><p>끼워 넣을 자리 뒤의 칸을 전부 밀어야 해요.</p></div></div></section><section class="card" id="r_s5"><div class="head"><div class="where"><b>자료구조 소개 5/9</b></div><h2><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (내장 · 직접)</h2><p class="claim1">칸을 따로따로 만들고, "다음 칸은 저기"라는 쪽지로 이어요</p></div><div class="dg"><div class="dgr"><span class="rl">영화 1</span><div class="cls scatter"><span class="cl "><b>A</b> <i>★3</i></span><span class="ar">→</span><span class="cl "><b>C</b> <i>★5</i></span></div></div><div class="dgr"><span class="rl">영화 2</span><div class="cls scatter"><span class="cl "><b>B</b> <i>★4</i></span></div></div><div class="dgr"><span class="rl">영화 3</span><div class="cls scatter"><span class="cl "><b>B</b> <i>★5</i></span><span class="ar">→</span><span class="cl "><b>A</b> <i>★2</i></span></div></div></div><div class="gb"><div class="g"><em>잘해요</em><b>삽입</b><p>칸을 하나 만들어 쪽지만 이으면 돼요.</p></div><div class="b"><em>못해요</em><b>순회, 검색</b><p>칸이 흩어져 있어서 쪽지를 따라다녀야 해요.</p></div></div></section><section class="card" id="r_s6"><div class="head"><div class="where"><b>자료구조 소개 6/9</b></div><h2><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장) · 해시 체이닝 (직접)</h2><p class="claim1">"사람 + 영화"로 사물함 번호를 계산하고, 겹치면 줄줄이 매달아요</p></div><div class="dg"><div class="dgr"><span class="rl">0번</span><div class="cls"><span class="cl "><b>B</b> 영화3 <i>★5</i></span><span class="ar">→</span><span class="cl "><b>A</b> 영화3 <i>★2</i></span></div></div><div class="dgr"><span class="rl">1번</span><div class="cls"><span class="cl e">빈칸</span></div></div><div class="dgr"><span class="rl">2번</span><div class="cls"><span class="cl "><b>A</b> 영화1 <i>★3</i></span></div></div><div class="dgr"><span class="rl">3번</span><div class="cls"><span class="cl "><b>C</b> 영화1 <i>★5</i></span><span class="ar">→</span><span class="cl "><b>B</b> 영화2 <i>★4</i></span></div></div></div><div class="gb"><div class="g"><em>잘해요</em><b>검색, 삽입</b><p>번호를 계산해서 한 번에 가요.</p></div><div class="b"><em>못해요</em><b>공간 복잡도</b><p>칸마다 쪽지가 붙어서 커져요.</p></div></div></section><section class="card" id="r_s7"><div class="head"><div class="where"><b>자료구조 소개 7/9</b></div><h2><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 개방 주소 (직접)</h2><p class="claim1">사물함 번호를 계산하고, 차 있으면 바로 옆 빈칸에 넣어요</p></div><div class="dg"><div class="dgr"><span class="rl">한 줄</span><div class="cls"><span class="cl "><b>A</b> 영화1 <i>★3</i></span><span class="cl e">빈칸</span><span class="cl "><b>B</b> 영화3 <i>★5</i></span><span class="cl moved"><b>A</b> 영화3 <i>★2</i></span><span class="cl e">빈칸</span><span class="cl "><b>C</b> 영화1 <i>★5</i></span><span class="cl e">빈칸</span><span class="cl "><b>B</b> 영화2 <i>★4</i></span></div></div></div><div class="gb"><div class="g"><em>잘해요</em><b>검색, 삽입</b><p>번호를 계산해서 한 번에 가요.</p></div><div class="b"><em>못해요</em><b>공간 복잡도</b><p>옆 칸이 비어 있어야 해서 절반쯤 비워 둬요.</p></div></div></section><section class="card" id="r_s8"><div class="head"><div class="where"><b>자료구조 소개 8/9</b></div><h2><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>균형 트리 (내장)</h2><p class="claim1">갈림길을 만들어서, 작으면 왼쪽 크면 오른쪽으로 내려가요</p></div><div class="dg"><svg class="tree" viewBox="0 0 560 230" role="img" aria-label="균형 트리 그림"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M280 50L130 90M280 50L430 90M130 130L200 170M430 130L360 170"/><rect x="210" y="10" width="140" height="40" rx="8"/><rect x="60" y="90" width="140" height="40" rx="8"/><rect x="360" y="90" width="140" height="40" rx="8"/><rect x="130" y="170" width="140" height="40" rx="8"/><rect x="290" y="170" width="140" height="40" rx="8"/></g><g fill="currentColor" font-size="16" font-weight="700" text-anchor="middle"><text x="280" y="36">B 영화2 ★4</text><text x="130" y="116">A 영화1 ★3</text><text x="430" y="116">C 영화1 ★5</text><text x="200" y="196">A 영화3 ★2</text><text x="360" y="196">B 영화3 ★5</text></g></svg></div><div class="gb"><div class="g"><em>잘해요</em><b>순서대로 꺼내기</b><p>항상 순서가 맞춰져 있어요.</p></div><div class="b"><em>못해요</em><b>순회, 공간 복잡도</b><p>칸마다 쪽지가 세 개씩 붙고 흩어져 있어요.</p></div></div></section><section class="card" id="r_s9"><div class="head"><div class="where"><b>자료구조 소개 9/9</b></div><h2><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</h2><p class="claim1">모든 사람 × 모든 영화 칸을 미리 만들어 두고, 해당 칸에 별점만 적어요</p></div><div class="dg"><table class="grid"><tr><th></th><th>사람 A</th><th>사람 B</th><th>사람 C</th></tr><tr><th>영화 1</th><td class="f">★3</td><td class=""></td><td class="f">★5</td></tr><tr><th>영화 2</th><td class=""></td><td class="f">★4</td><td class=""></td></tr><tr><th>영화 3</th><td class="f">★2</td><td class="f">★5</td><td class=""></td></tr></table></div><div class="gb"><div class="g"><em>잘해요</em><b>검색, 삽입</b><p>칸 위치를 계산해서 바로 가요.</p></div><div class="b"><em>못해요</em><b>공간 복잡도</b><p>평점이 없는 칸도 자리를 차지해요.</p></div></div></section>
+<section class="card" id="r_table">
+  <div class="head"><div class="eyebrow">한눈에 보기</div><h2>하나의 자료구조에도<br>잘하는 것과 못하는 것이 섞여 있어요</h2></div>
+  <p class="sub">점이 많을수록 잘하는 일이에요. <b class="lg top">●●●</b> 파란 점은 그 일의 1등, <b class="lg low">●</b> 주황 점은 꼴찌예요.</p>
+  <div class="scroll"><table class="dot-table"><tr><th></th><th>① 공간 복잡도</th><th>② 순회</th><th>③ 검색</th><th>④ 삽입</th></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>영화별 배열</th><td><span class="dots" role="img" aria-label="11개 중 3등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="dots" role="img" aria-label="11개 중 2등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="dots" role="img" aria-label="11개 중 7등"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 3등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 개방 주소 (직접)</th><td><span class="dots" role="img" aria-label="11개 중 5등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 5등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 2등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="dots" role="img" aria-label="11개 중 4등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</th><td><span class="dots top" role="img" aria-label="11개 중 1등 (1등)"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="dots top" role="img" aria-label="11개 중 1등 (1등)"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="dots" role="img" aria-label="11개 중 5등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td><td><span class="dots low" role="img" aria-label="11개 중 11등 (꼴찌)"><i class="on"></i><i></i><i></i><i></i><i></i></span></td></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬 안 한 배열</th><td><span class="dots" role="img" aria-label="11개 중 4등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 3등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="dots low" role="img" aria-label="11개 중 11등 (꼴찌)"><i class="on"></i><i></i><i></i><i></i><i></i></span></td><td><span class="dots top" role="img" aria-label="11개 중 1등 (1등)"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</th><td><span class="dots low" role="img" aria-label="11개 중 11등 (꼴찌)"><i class="on"></i><i></i><i></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 7등"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></td><td><span class="dots top" role="img" aria-label="11개 중 1등 (1등)"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="dots" role="img" aria-label="11개 중 2등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬한 배열</th><td><span class="dots" role="img" aria-label="11개 중 2등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="dots" role="img" aria-label="11개 중 4등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 6등"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 10등"><i class="on"></i><i></i><i></i><i></i><i></i></span></td></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 체이닝 (직접)</th><td><span class="dots" role="img" aria-label="11개 중 9등"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 6등"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 3등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="dots" role="img" aria-label="11개 중 7등"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></td></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장)</th><td><span class="dots" role="img" aria-label="11개 중 8등"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 8등"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 4등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 8등"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (내장)</th><td><span class="dots" role="img" aria-label="11개 중 6등"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 9등"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 9등"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 6등"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></td></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (직접)</th><td><span class="dots" role="img" aria-label="11개 중 7등"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 10등"><i class="on"></i><i></i><i></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 10등"><i class="on"></i><i></i><i></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 5등"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td></tr><tr><th scope="row"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>균형 트리 (내장)</th><td><span class="dots" role="img" aria-label="11개 중 10등"><i class="on"></i><i></i><i></i><i></i><i></i></span></td><td><span class="dots low" role="img" aria-label="11개 중 11등 (꼴찌)"><i class="on"></i><i></i><i></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 8등"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td><td><span class="dots" role="img" aria-label="11개 중 9등"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td></tr></table></div>
+</section>
+<section class="card" id="r_table2">
+  <div class="head"><div class="eyebrow">한눈에 보기</div><h2>표에서 읽을 세 가지</h2></div>
+  <ul class="points big">
+    <li><span><b>압축 배열</b>은 공간과 순회 1등이지만 삽입은 꼴찌예요.</span></li>
+    <li><span><b>2차원 표</b>는 검색 1등이지만 공간은 꼴찌예요.</span></li>
+    <li><span><b>영화별 배열</b>은 1등은 없어도 꼴찌도 없어요. 이 프로젝트에 가장 무난해요.</span></li>
+  </ul>
+</section>
+
+<section class="card" id="r_mem"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>① 공간 복잡도</b></div><h2>같은 평점을 담는데<br>공간은 17배까지 차이 나요</h2></div><div class="sbody"><p class="lead">물건만 담으면 상자가 적게 들고, 쪽지나 빈 상자가 붙으면 늘어나요.<div class="cps"><div class="cp-legend"><span><i class="d"></i>진짜 내용 (별점, 사용자 번호)</span><span><i class="x"></i>자료구조가 덧붙인 것</span></div><div class="cp"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</span><span class="tr"><i class="d" style="width:5.8%"></i><i class="x" style="width:0.0%"></i></span><span class="vl">내용 5 + 덧붙인 것 0</span></div><div class="cp"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (직접)</span><span class="tr"><i class="d" style="width:5.8%"></i><i class="x" style="width:31.3%"></i></span><span class="vl">내용 5 + 쪽지 등 27</span></div><div class="cp"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장)</span><span class="tr"><i class="d" style="width:5.8%"></i><i class="x" style="width:41.0%"></i></span><span class="vl">내용 5 + 쪽지 등 35.3</span></div><div class="cp"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</span><span class="tr"><i class="d" style="width:1.2%"></i><i class="x" style="width:98.8%"></i></span><span class="vl">내용 1 + 빈칸 85.2</span></div><p>평점 1건이 차지하는 바이트예요.</p></div></p></div></section>
+<section class="card" id="r_mem_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>① 공간 복잡도</b></div><h2>덧붙이는 것이 많을수록 공간을 많이 차지해요</h2></div><div class="sbody"><p class="lead">꼭 필요한 건 5바이트예요. 나머지는 자료구조가 덧붙인 거예요.<div class="grp"><div class="g0"><b>내용만 담아요</b><p>덧붙이는 것이 거의 없어요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬한 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>영화별 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬 안 한 배열</span></div><em>평점 수에 비례</em></div><div class="g1"><b>쪽지를 붙여요</b><p>칸마다 "다음 칸은 어디" 쪽지나 여유 공간이 붙어요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 개방 주소 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (내장)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 체이닝 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>균형 트리 (내장)</span></div><em>평점 수에 비례, 한 건이 큼</em></div><div class="g2"><b>빈칸까지 담아요</b><p>평점이 없는 칸도 자리를 차지해요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</span></div><em>사람 수 × 영화 수에 비례</em></div></div></p></div></section>
+<section class="card" id="r_mem_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>① 공간 복잡도</b></div><h2>실제로 재 보니 1등과 꼴찌가<br>17배 차이 나요</h2></div><div class="sbody"><div class="hbs"><div class="hb-head"><span></span><span>막대가 짧을수록 좋아요</span><span>평점 1억 건을 담으면</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</span><span class="tr"><i style="width:100.0%"></i></span><span class="vl"><b>8.5GB</b> 1건당 86.2바이트</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>균형 트리 (내장)</span><span class="tr"><i style="width:74.2%"></i></span><span class="vl"><b>6.3GB</b> 1건당 64.0바이트</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 체이닝 (직접)</span><span class="tr"><i style="width:52.7%"></i></span><span class="vl"><b>4.5GB</b> 1건당 45.4바이트</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장)</span><span class="tr"><i style="width:46.8%"></i></span><span class="vl"><b>4.0GB</b> 1건당 40.3바이트</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (내장)</span><span class="tr"><i style="width:37.1%"></i></span><span class="vl"><b>3.2GB</b> 1건당 32.0바이트</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (직접)</span><span class="tr"><i style="width:37.1%"></i></span><span class="vl"><b>3.2GB</b> 1건당 32.0바이트</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 개방 주소 (직접)</span><span class="tr"><i style="width:35.0%"></i></span><span class="vl"><b>3.0GB</b> 1건당 30.2바이트</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬 안 한 배열</span><span class="tr"><i style="width:15.5%"></i></span><span class="vl"><b>1.3GB</b> 1건당 13.4바이트</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>영화별 배열</span><span class="tr"><i style="width:13.3%"></i></span><span class="vl"><b>1.1GB</b> 1건당 11.5바이트</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬한 배열</span><span class="tr"><i style="width:10.4%"></i></span><span class="vl"><b>0.9GB</b> 1건당 9.00바이트</span></div><div class="hb best"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</span><span class="tr"><i style="width:5.8%"></i></span><span class="vl"><b>0.5GB</b> 1건당 5.00바이트</span></div></div></div></section>
+<section class="card" id="r_mem_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>① 공간 복잡도</b></div><h2>꼴찌는 2차원 표, 1등은 압축 배열<br>이유가 있어요</h2></div><div class="sbody"><div class="why2"><div class="wy lo"><em>꼴찌</em><div class="who"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg><b>2차원 표</b></div><div class="num"><strong>86.2<small>바이트</small></strong><span>평점 1건당</span></div><p>칸은 8억 6천만 개인데 평점은 1천만 건뿐이에요.</p></div><div class="gap"><b>17배</b><span>차이</span></div><div class="wy hi"><em>1등</em><div class="who"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg><b>압축 배열</b></div><div class="num"><strong>5<small>바이트</small></strong><span>평점 1건당</span></div><p>영화 번호를 칸마다 적지 않고 칸막이로 대신해요.</p></div></div><p class="note-line">1억 건에서는 2차원 표를 담지 못해요. 8.5GB가 필요해요(계산값).</p></div></section>
+<section class="card" id="r_trav"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>② 순회</b></div><h2>전부 한 번씩 읽는 같은 일인데<br>250배 차이가 나요</h2></div><div class="sbody"><p class="lead">나란히 꽂힌 책은 쭉 훑고, 흩어진 책은 하나씩 찾아다녀요.<div class="demo" id="d_trav"></div></p></div></section>
+<section class="card" id="r_trav_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>② 순회</b></div><h2>붙어 있을수록 빨리 읽혀요</h2></div><div class="sbody"><p class="lead">읽는 횟수는 같아요. 붙어 있으면 컴퓨터가 다음 값을 미리 가져와요.<div class="grp"><div class="g0"><b>붙어 있어요</b><p>다음 값이 이미 와 있어요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>영화별 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬 안 한 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬한 배열</span></div><em>O(n), 한 걸음이 짧음</em></div><div class="g1"><b>띄엄띄엄 있어요</b><p>빈 칸을 건너뛰거나 짧은 쪽지를 따라가요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 개방 주소 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 체이닝 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장)</span></div><em>O(n) 또는 빈칸까지</em></div><div class="g2"><b>쪽지를 따라 이동해요</b><p>한 건마다 메모리의 다른 곳으로 가요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (내장)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>균형 트리 (내장)</span></div><em>O(n), 한 걸음이 김</em></div></div></p></div></section>
+<section class="card" id="r_trav_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>② 순회</b></div><h2>실제로 재 보니 1등과 꼴찌가<br>250배 차이 나요</h2></div><div class="sbody"><div class="hbs log"><div class="hb-head"><span></span><span>눈금 한 칸마다 10배 느려요</span><span>환산 시간</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>균형 트리 (내장)</span><span class="tr" style="background-size:33.333% 100%"><i style="width:79.9%"></i></span><span class="vl"><b>4분</b> 실제 217ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (직접)</span><span class="tr" style="background-size:33.333% 100%"><i style="width:76.4%"></i></span><span class="vl"><b>3분</b> 실제 170ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (내장)</span><span class="tr" style="background-size:33.333% 100%"><i style="width:76.3%"></i></span><span class="vl"><b>3분</b> 실제 169ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장)</span><span class="tr" style="background-size:33.333% 100%"><i style="width:63.6%"></i></span><span class="vl"><b>1분</b> 실제 70.4ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</span><span class="tr" style="background-size:33.333% 100%"><i style="width:62.0%"></i></span><span class="vl"><b>1분</b> 실제 62.8ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 체이닝 (직접)</span><span class="tr" style="background-size:33.333% 100%"><i style="width:52.1%"></i></span><span class="vl"><b>37초</b> 실제 31.9ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 개방 주소 (직접)</span><span class="tr" style="background-size:33.333% 100%"><i style="width:37.7%"></i></span><span class="vl"><b>13초</b> 실제 11.7ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬한 배열</span><span class="tr" style="background-size:33.333% 100%"><i style="width:9.7%"></i></span><span class="vl"><b>2초</b> 실제 1.70ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬 안 한 배열</span><span class="tr" style="background-size:33.333% 100%"><i style="width:4.4%"></i></span><span class="vl"><b>1초</b> 실제 1.18ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>영화별 배열</span><span class="tr" style="background-size:33.333% 100%"><i style="width:3.1%"></i></span><span class="vl"><b>1초</b> 실제 1.08ns</span></div><div class="hb best"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</span><span class="tr" style="background-size:33.333% 100%"><i style="width:1.2%"></i></span><span class="vl"><b>1초</b> 실제 0.87ns</span></div></div><p class="fine">환산 시간은 1등의 시간을 1초로 놓은 값이에요.</p><details class="more"><summary>데이터가 늘어나면 어떻게 되나요 (그래프)</summary><figure><figcaption>데이터가 늘어날 때 걸리는 시간<small>가로축 평점 수 · 세로축 1회 시간(ns) · 둘 다 한 칸이 10배</small></figcaption><div class="chart" id="k_trav_n"></div></figure></details></div></section>
+<section class="card" id="r_trav_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>② 순회</b></div><h2>꼴찌는 균형 트리 (내장), 1등은 압축 배열<br>이유가 있어요</h2></div><div class="sbody"><div class="why2"><div class="wy lo"><em>꼴찌</em><div class="who"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg><b>균형 트리 (내장)</b></div><div class="num"><strong>4분</strong><span>실제 217ns</span></div><p>건마다 쪽지를 따라 이동하고, 한 칸이 가장 커요.</p></div><div class="gap"><b>250배</b><span>차이</span></div><div class="wy hi"><em>1등</em><div class="who"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg><b>압축 배열</b></div><div class="num"><strong>1초</strong><span>실제 0.87ns</span></div><p>전부 붙어 있어서 다음 값이 미리 와 있어요.</p></div></div><p class="fine">큰 숫자는 1등의 시간을 1초로 놓고 환산한 값이에요.</p><p class="note-line">데이터가 적을 때는 차이가 작고, 커질수록 흩어진 구조만 느려져요.</p></div></section>
+<section class="card" id="r_look"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>③ 검색</b></div><h2>"이 사람이 이 영화에 몇 점 줬지?"<br>찾는 방법에 따라 약 21만 배 차이</h2></div><div class="sbody"><p class="lead">사물함은 바로 열고, 전화번호부는 반씩 접고, 영수증 더미는 한 장씩 넘겨요.<div class="demo" id="d_look"></div></p></div></section>
+<section class="card" id="r_look_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>③ 검색</b></div><h2>데이터가 늘어날 때 세 갈래로 갈려요</h2></div><div class="sbody"><p class="lead">데이터가 10배 늘면 찾는 시간은 어떻게 될까요?<div class="grp"><div class="g0"><b>그대로예요</b><p>위치를 계산으로 알아내서 데이터가 늘어도 한 번에 가요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 개방 주소 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 체이닝 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장)</span></div><em>O(1)</em></div><div class="g1"><b>몇 걸음만 늘어요</b><p>반씩 줄여 가서 1천만 건도 약 23번이면 찾아요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬한 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>균형 트리 (내장)</span></div><em>O(log n)</em></div><div class="g2"><b>같이 10배 느려져요</b><p>하나씩 전부 확인해요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>영화별 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (내장)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬 안 한 배열</span></div><em>O(n)</em></div></div></p></div></section>
+<section class="card" id="r_look_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>③ 검색</b></div><h2>실제로 재 보니 1등과 꼴찌가<br>약 21만 배 차이 나요</h2></div><div class="sbody"><div class="hbs log"><div class="hb-head"><span></span><span>눈금 한 칸마다 10배 느려요</span><span>환산 시간</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬 안 한 배열</span><span class="tr" style="background-size:16.667% 100%"><i style="width:88.8%"></i></span><span class="vl"><b>2.5일</b> 실제 2,891,283ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (직접)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:75.5%"></i></span><span class="vl"><b>9시간</b> 실제 456,202ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (내장)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:75.3%"></i></span><span class="vl"><b>9시간</b> 실제 446,811ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>균형 트리 (내장)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:36.5%"></i></span><span class="vl"><b>3분</b> 실제 2,078ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>영화별 배열</span><span class="tr" style="background-size:16.667% 100%"><i style="width:35.5%"></i></span><span class="vl"><b>2분</b> 실제 1,828ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬한 배열</span><span class="tr" style="background-size:16.667% 100%"><i style="width:25.6%"></i></span><span class="vl"><b>34초</b> 실제 464ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</span><span class="tr" style="background-size:16.667% 100%"><i style="width:19.6%"></i></span><span class="vl"><b>15초</b> 실제 203ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:12.8%"></i></span><span class="vl"><b>6초</b> 실제 78.9ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 체이닝 (직접)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:10.6%"></i></span><span class="vl"><b>4초</b> 실제 58.4ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 개방 주소 (직접)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:5.8%"></i></span><span class="vl"><b>2초</b> 실제 29.9ns</span></div><div class="hb best"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</span><span class="tr" style="background-size:16.667% 100%"><i style="width:1.2%"></i></span><span class="vl"><b>1초</b> 실제 13.5ns</span></div></div><p class="fine">환산 시간은 1등의 시간을 1초로 놓은 값이에요.</p><details class="more"><summary>데이터가 늘어나면 어떻게 되나요 (그래프)</summary><figure><figcaption>데이터가 늘어날 때 걸리는 시간<small>가로축 평점 수 · 세로축 1회 시간(ns) · 둘 다 한 칸이 10배</small></figcaption><div class="chart" id="k_look_n"></div></figure></details></div></section>
+<section class="card" id="r_look_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>③ 검색</b></div><h2>꼴찌는 정렬 안 한 배열, 1등은 2차원 표<br>이유가 있어요</h2></div><div class="sbody"><div class="why2"><div class="wy lo"><em>꼴찌</em><div class="who"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg><b>정렬 안 한 배열</b></div><div class="num"><strong>2.5일</strong><span>실제 2,891,283ns</span></div><p>찾을 때까지 평균 500만 건을 확인해요.</p></div><div class="gap"><b>약 21만 배</b><span>차이</span></div><div class="wy hi"><em>1등</em><div class="who"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg><b>2차원 표</b></div><div class="num"><strong>1초</strong><span>실제 13.5ns</span></div><p>칸 위치를 계산해서 바로 가요.</p></div></div><p class="fine">큰 숫자는 1등의 시간을 1초로 놓고 환산한 값이에요.</p></div></section>
+<section class="card" id="r_ins"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>④ 삽입</b></div><h2>새 평점 1건을 넣는 같은 일인데<br>약 13만 배 차이가 나요</h2></div><div class="sbody"><p class="lead">더미 위에 올리면 끝이고, 책장 가운데에 끼우면 뒤를 전부 밀어야 해요.<div class="demo" id="d_ins"></div></p></div></section>
+<section class="card" id="r_ins_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>④ 삽입</b></div><h2>정돈돼 있을수록 삽입이 비싸요</h2></div><div class="sbody"><p class="lead">정돈된 구조일수록 삽입이 비싸요.<div class="grp"><div class="g0"><b>그 자리에 바로 넣어요</b><p>뒤에 붙이거나 계산한 칸에 적으면 끝나요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬 안 한 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>영화별 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 개방 주소 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (내장)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 체이닝 (직접)</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장)</span></div><em>O(1)</em></div><div class="g1"><b>자리를 찾아 내려가요</b><p>갈림길을 따라 내려가 자리를 잡아요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>균형 트리 (내장)</span></div><em>O(log n)</em></div><div class="g2"><b>뒤를 전부 밀어요</b><p>끼울 자리 뒤의 평점을 한 칸씩 옮겨요.</p><div class="mem"><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬한 배열</span><span><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</span></div><em>O(n)</em></div></div></p></div></section>
+<section class="card" id="r_ins_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>④ 삽입</b></div><h2>실제로 재 보니 1등과 꼴찌가<br>약 13만 배 차이 나요</h2></div><div class="sbody"><div class="hbs log"><div class="hb-head"><span></span><span>눈금 한 칸마다 10배 느려요</span><span>환산 시간</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>압축 배열</span><span class="tr" style="background-size:16.667% 100%"><i style="width:85.5%"></i></span><span class="vl"><b>1.6일</b> 실제 1,341,745ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬한 배열</span><span class="tr" style="background-size:16.667% 100%"><i style="width:85.1%"></i></span><span class="vl"><b>1.5일</b> 실제 1,277,885ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg>균형 트리 (내장)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:38.6%"></i></span><span class="vl"><b>3분</b> 실제 2,075ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 (내장)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:25.5%"></i></span><span class="vl"><b>34초</b> 실제 338ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 체이닝 (직접)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:18.8%"></i></span><span class="vl"><b>14초</b> 실제 135ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (내장)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:10.7%"></i></span><span class="vl"><b>4초</b> 실제 43.7ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg>연결 리스트 (직접)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:10.3%"></i></span><span class="vl"><b>4초</b> 실제 41.4ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg>해시 개방 주소 (직접)</span><span class="tr" style="background-size:16.667% 100%"><i style="width:9.9%"></i></span><span class="vl"><b>4초</b> 실제 39.5ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>영화별 배열</span><span class="tr" style="background-size:16.667% 100%"><i style="width:2.3%"></i></span><span class="vl"><b>1초</b> 실제 13.8ns</span></div><div class="hb"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg>2차원 표</span><span class="tr" style="background-size:16.667% 100%"><i style="width:1.2%"></i></span><span class="vl"><b>1초</b> 실제 11.8ns</span></div><div class="hb best"><span class="nm"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg>정렬 안 한 배열</span><span class="tr" style="background-size:16.667% 100%"><i style="width:1.2%"></i></span><span class="vl"><b>1초</b> 실제 10.0ns</span></div></div><p class="fine">환산 시간은 1등의 시간을 1초로 놓은 값이에요.</p><details class="more"><summary>데이터가 늘어나면 어떻게 되나요 (그래프)</summary><figure><figcaption>데이터가 늘어날 때 걸리는 시간<small>가로축 평점 수 · 세로축 1회 시간(ns) · 둘 다 한 칸이 10배</small></figcaption><div class="chart" id="k_ins_n"></div></figure></details></div></section>
+<section class="card" id="r_ins_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>④ 삽입</b></div><h2>꼴찌는 압축 배열, 1등은 정렬 안 한 배열<br>이유가 있어요</h2></div><div class="sbody"><div class="why2"><div class="wy lo"><em>꼴찌</em><div class="who"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg><b>압축 배열</b></div><div class="num"><strong>1.6일</strong><span>실제 1,341,745ns</span></div><p>끼울 자리 뒤의 평점을 전부 한 칸씩 옮겨요.</p></div><div class="gap"><b>약 13만 배</b><span>차이</span></div><div class="wy hi"><em>1등</em><div class="who"><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg><b>정렬 안 한 배열</b></div><div class="num"><strong>1초</strong><span>실제 10.0ns</span></div><p>맨 뒤에 붙이기만 해요.</p></div></div><p class="fine">큰 숫자는 1등의 시간을 1초로 놓고 환산한 값이에요.</p></div></section>
+<section class="card" id="r_cards"><div class="head"><div class="where"><b>결과 1/3</b></div><h2>종합 순위 1~4위</h2></div><div class="scs"><div class="rc"><div class="top"><em>1위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg><b>영화별 배열</b></div><div class="cells4"><div class=""><span>공간 복잡도</span><b>3등</b></div><div class=""><span>순회</span><b>2등</b></div><div class=""><span>검색</span><b>7등</b></div><div class=""><span>삽입</span><b>3등</b></div></div><p>꼴찌가 하나도 없어요. 가장 무난해요.</p></div><div class="rc"><div class="top"><em>2위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg><b>해시 개방 주소 (직접)</b></div><div class="cells4"><div class=""><span>공간 복잡도</span><b>5등</b></div><div class=""><span>순회</span><b>5등</b></div><div class=""><span>검색</span><b>2등</b></div><div class=""><span>삽입</span><b>4등</b></div></div><p>해시 중 가장 작고 빨라요.</p></div><div class="rc"><div class="top"><em>3위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg><b>압축 배열</b></div><div class="cells4"><div class="b1"><span>공간 복잡도</span><b>1등</b></div><div class="b1"><span>순회</span><b>1등</b></div><div class=""><span>검색</span><b>5등</b></div><div class="bl"><span>삽입</span><b>꼴찌</b></div></div><p>공간과 순회는 최상위, 삽입은 꼴찌권이에요.</p></div><div class="rc"><div class="top"><em>4위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg><b>정렬 안 한 배열</b></div><div class="cells4"><div class=""><span>공간 복잡도</span><b>4등</b></div><div class=""><span>순회</span><b>3등</b></div><div class="bl"><span>검색</span><b>꼴찌</b></div><div class="b1"><span>삽입</span><b>1등</b></div></div><p>삽입은 최상위, 검색은 꼴찌예요.</p></div></div></section><section class="card" id="r_cards2"><div class="head"><div class="where"><b>결과 2/3</b></div><h2>종합 순위 5~8위</h2></div><div class="scs"><div class="rc"><div class="top"><em>5위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 1h40v22h-40zM5 8.3h40M5 15.6h40M15 1v22M25 1v22M35 1v22"/></g><rect x="26" y="9.3" width="8" height="5.3" fill="currentColor"/></svg><b>2차원 표</b></div><div class="cells4"><div class="bl"><span>공간 복잡도</span><b>꼴찌</b></div><div class=""><span>순회</span><b>7등</b></div><div class="b1"><span>검색</span><b>1등</b></div><div class=""><span>삽입</span><b>2등</b></div></div><p>검색과 삽입은 빠르지만 1억 건은 못 담아요.</p></div><div class="rc"><div class="top"><em>6위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="6" width="12" height="12"/><rect x="13" y="6" width="12" height="12"/><rect x="25" y="6" width="12" height="12"/><rect x="37" y="6" width="12" height="12"/></g></svg><b>정렬한 배열</b></div><div class="cells4"><div class=""><span>공간 복잡도</span><b>2등</b></div><div class=""><span>순회</span><b>4등</b></div><div class=""><span>검색</span><b>6등</b></div><div class=""><span>삽입</span><b>10등</b></div></div><p>작고 검색이 빠르지만 삽입이 느려요.</p></div><div class="rc"><div class="top"><em>7위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg><b>해시 체이닝 (직접)</b></div><div class="cells4"><div class=""><span>공간 복잡도</span><b>9등</b></div><div class=""><span>순회</span><b>6등</b></div><div class=""><span>검색</span><b>3등</b></div><div class=""><span>삽입</span><b>7등</b></div></div><p>내장 해시보다 검색이 조금 빨라요.</p></div><div class="rc"><div class="top"><em>8위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="1" width="12" height="11"/><rect x="19" y="1" width="12" height="11"/><rect x="31" y="1" width="12" height="11"/><rect x="7" y="12" width="12" height="11"/><rect x="19" y="12" width="12" height="11"/><rect x="31" y="12" width="12" height="11"/></g><rect x="21" y="14" width="8" height="7" fill="currentColor"/></svg><b>해시 (내장)</b></div><div class="cells4"><div class=""><span>공간 복잡도</span><b>8등</b></div><div class=""><span>순회</span><b>8등</b></div><div class=""><span>검색</span><b>4등</b></div><div class=""><span>삽입</span><b>8등</b></div></div><p>검색은 빠르지만 공간을 많이 써요.</p></div></div></section><section class="card" id="r_cards3"><div class="head"><div class="where"><b>결과 3/3</b></div><h2>종합 순위 9~11위</h2></div><div class="scs"><div class="rc"><div class="top"><em>9위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg><b>연결 리스트 (내장)</b></div><div class="cells4"><div class=""><span>공간 복잡도</span><b>6등</b></div><div class=""><span>순회</span><b>9등</b></div><div class=""><span>검색</span><b>9등</b></div><div class=""><span>삽입</span><b>6등</b></div></div><p>쪽지가 내용보다 커서 순회가 느려요.</p></div><div class="rc"><div class="top"><em>10위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="2" width="10" height="10"/><rect x="20" y="12" width="10" height="10"/><rect x="39" y="2" width="10" height="10"/><path d="M11 8l9 8M30 16l9 -8"/></g></svg><b>연결 리스트 (직접)</b></div><div class="cells4"><div class=""><span>공간 복잡도</span><b>7등</b></div><div class=""><span>순회</span><b>10등</b></div><div class=""><span>검색</span><b>10등</b></div><div class=""><span>삽입</span><b>5등</b></div></div><p>직접 만들어도 약점은 그대로예요.</p></div><div class="rc"><div class="top"><em>11위</em><svg class="ic" viewBox="0 0 50 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="25" cy="5" r="4"/><circle cx="13" cy="19" r="4"/><circle cx="37" cy="19" r="4"/><path d="M22 8l-6 8M28 8l6 8"/></g></svg><b>균형 트리 (내장)</b></div><div class="cells4"><div class=""><span>공간 복잡도</span><b>10등</b></div><div class="bl"><span>순회</span><b>꼴찌</b></div><div class=""><span>검색</span><b>8등</b></div><div class=""><span>삽입</span><b>9등</b></div></div><p>네 가지 모두 하위권이에요.</p></div></div></section>
+<section class="card" id="r_rep">
+  <div class="head"><div class="eyebrow">믿을 수 있나요</div><h2>5번씩 재서 가운데 값을 썼어요</h2></div>
+  <ul class="points">
+    <li><span>295번의 측정에서 모든 자료구조가 같은 답을 냈어요.</span></li>
+    <li><span>공간은 5번 모두 같은 값이에요. 시간은 측정마다 최대 70%까지 흔들렸어요.</span></li>
+    <li><span>이웃한 순위끼리 측정 범위가 겹친 경우는 10쌍이에요. 그 쌍은 순위가 바뀔 수 있어요. 1등과 꼴찌의 차이는 흔들림보다 훨씬 커요.</span></li>
+    <li><span>C++ 로 가상 서버(2코어, 8GB) 한 대에서 잰 값이에요. 다른 컴퓨터에서는 숫자가 달라질 수 있어요.</span></li>
+  </ul>
+</section>
+</main>
+<main class="page" id="page-verify" hidden>
+<header class="card">
+  <div class="head">
+    <div class="eyebrow">가설 확인</div>
+    <h1>실험 전에 세운 예상 6개,<br>실제로 맞았을까요?</h1>
+  </div>
+  <p class="sub">C++ 과 Python 으로 같은 실험을 하고, 직관 → 논리 → 데이터 순서로 확인했어요.</p>
+</header>
+<section class="card" id="verdict">
+  <div class="head"><div class="where"><b>한눈에 보기</b></div><h2>예상 6개 중 2개는 맞고, 4개는 조건이 붙었어요</h2></div>
+  <div class="list">
+    <a class="row" href="#mem"><div class="tx"><div class="t">1. 공간 복잡도</div><div class="d">8배 줄었어요. 예상한 "수십 배"에는 못 미쳤어요</div></div><span class="badge part">일부 맞음</span></a>
+    <a class="row" href="#trav"><div class="tx"><div class="t">2. 순회</div><div class="d">배열이 흩어진 리스트보다 100배 넘게 빨라요</div></div><span class="badge good">맞음</span></a>
+    <a class="row" href="#rw"><div class="tx"><div class="t">3. 읽기와 삽입</div><div class="d">역전은 있지만, 둘 다 잘하는 구조도 있었어요</div></div><span class="badge part">일부 맞음</span></a>
+    <a class="row" href="#topk"><div class="tx"><div class="t">4. 상위 K개</div><div class="d">10편만 고를 땐 힙이 40배 넘게 빨라요</div></div><span class="badge good">맞음</span></a>
+    <a class="row" href="#builtin"><div class="tx"><div class="t">5. 내장과 직접 구현</div><div class="d">Python 은 내장, C++ 은 직접 구현이 이겨요</div></div><span class="badge part">일부 맞음</span></a>
+    <a class="row" href="#cache"><div class="tx"><div class="t">6. 캐시</div><div class="d">요청을 세는 방법에 따라 갈려요</div></div><span class="badge cond">조건부</span></a>
+  </div>
+</section>
+<section class="card" id="repeat"><div class="head"><div class="where"><b>믿을 수 있나요</b></div><h2>핵심 숫자는 5번씩 재서 가운데 값을 썼어요</h2></div><div class="rps"><div class="rp hd"><span>무엇을</span><span>이긴 쪽 vs 진 쪽</span><span>차이</span><span>5번의 범위</span></div><div class="rp"><span class="tp">순회</span><div class="vs2"><b>배열</b><i>vs</i><span>연결 리스트</span></div><div class="nb"><strong>196배</strong><em>빨라요</em></div><span class="rg">172 ~ 261배</span></div><div class="rp"><span class="tp">검색</span><div class="vs2"><b>직접 만든 해시</b><i>vs</i><span>내장 해시</span></div><div class="nb"><strong>2.6배</strong><em>빨라요</em></div><span class="rg">2.5 ~ 2.8배</span></div><div class="rp"><span class="tp">10편 고르기</span><div class="vs2"><b>힙</b><i>vs</i><span>전체 정렬</span></div><div class="nb"><strong>42배</strong><em>빨라요</em></div><span class="rg">36 ~ 55배</span></div><div class="rp"><span class="tp">캐시</span><div class="vs2"><b>직접 만든 캐시</b><i>vs</i><span>내장 캐시</span></div><div class="nb"><strong>9.2배</strong><em>빨라요</em></div><span class="rg">7.4 ~ 13배</span></div><div class="rp tie"><span class="tp">힙</span><div class="vs2"><span>직접 만든 힙</span><i>vs</i><span>내장 힙</span></div><div class="nb"><strong>차이 없음</strong></div><span class="rg">0.9 ~ 1.3배</span></div><div class="rp tie"><span class="tp">읽기와 삽입</span><div class="vs2"><span>삽입이 이 비율을 넘으면 해시가 유리</span></div><div class="nb"><strong>48%</strong></div><span class="rg">47 ~ 49%</span></div></div><p class="fine">C++ · 1천만 건. 범위는 5번 중 가장 불리한 조합과 가장 유리한 조합이에요.</p></section>
+<table hidden><tbody id="t_matrix"></tbody></table>
+
+<section class="card" id="mem"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 1 · 공간 복잡도</b><span class="vd part">일부 맞음</span></div><h2>빈칸을 버리면 14분의 1,<br>해시에 담으면 다시 8배가 돼요</h2></div><div class="sbody"><p class="lead">좌석표 전체를 그릴 수도 있고, "3번 자리에 한 명"만 적을 수도 있어요.</p></div></section>
+<section class="card" id="mem_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 1 · 공간 복잡도</b><span class="vd part">일부 맞음</span></div><h2>평점표의 98.7%는 빈칸이에요</h2></div><div class="sbody"><p class="lead">압축 배열은 값이 있는 칸만 5바이트로 담아요. 해시와 리스트는 칸마다 주소가 붙어요.</p></div></section>
+<section class="card" id="mem_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 1 · 공간 복잡도</b><span class="vd part">일부 맞음</span></div><h2>평점 1건에 5바이트부터 73바이트까지</h2></div><div class="sbody"><figure><figcaption>평점 1건을 저장하는 데 드는 메모리<small>바이트 · 100만 건 기준 · 진한 막대는 C++, 연한 막대는 Python</small></figcaption><div class="chart" id="c_mem"></div></figure></div></section>
+<section class="card" id="mem_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 1 · 공간 복잡도</b><span class="vd part">일부 맞음</span></div><h2>데이터에서 읽을 세 가지</h2></div><div class="sbody"><ul class="points big"><li><span>압축 배열은 <b>5바이트</b>예요. 1억 건이 0.46GB 에 들어가요.</span></li><li><span>해시는 40바이트로 <b>8배</b>예요. 예상한 "수십 배"에는 못 미쳤어요.</span></li><li><span>Python 은 압축 배열만 같고, 나머지는 2~7배 더 써요.</span></li></ul></div></section>
+<section class="card" id="trav"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 2 · 순회</b><span class="vd good">맞음</span></div><h2>붙어 있는 배열이<br>흩어진 리스트보다 100배 넘게 빨라요</h2></div><div class="sbody"><p class="lead">나란히 꽂힌 책은 쭉 읽고, 흩어진 책은 하나씩 찾아다녀요.</p></div></section>
+<section class="card" id="trav_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 2 · 순회</b><span class="vd good">맞음</span></div><h2>같은 O(n) 인데 한 걸음의 길이가 달라요</h2></div><div class="sbody"><p class="lead">배열은 옆 칸이 미리 와 있어요. 리스트는 매번 새 주소로 가야 해요.</p></div></section>
+<section class="card" id="trav_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 2 · 순회</b><span class="vd good">맞음</span></div><h2>1천만 건에서 배열 0.9ns, 리스트 170ns</h2></div><div class="sbody"><figure><figcaption>평점 1건을 순회하는 시간<small>나노초 · 두 축 모두 로그 눈금 · 위는 C++, 아래는 Python</small></figcaption><div class="pair"><div><div class="panel">C++</div><div class="chart" id="c_trav_a"></div></div><div><div class="panel">Python</div><div class="chart" id="c_trav_b"></div></div></div></figure></div></section>
+<section class="card" id="trav_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 2 · 순회</b><span class="vd good">맞음</span></div><h2>데이터에서 읽을 세 가지</h2></div><div class="sbody"><ul class="points big"><li><span>느린 원인은 "리스트"가 아니라 <b>"흩어짐"</b>이에요. 영화 순으로 넣으면 4.7ns 로 줄어요.</span></li><li><span>1만 건까지는 차이가 없고, 10만 건부터 벌어져요.</span></li><li><span>Python 도 방향은 같지만 차이는 5배예요.</span></li></ul></div></section>
+<section class="card" id="rw"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 3 · 읽기와 삽입</b><span class="vd part">일부 맞음</span></div><h2>읽기는 압축 배열, 삽입은 해시.<br>둘 다 필요하면 영화별 배열이에요</h2></div><div class="sbody"><p class="lead">빈틈없는 명부는 읽기 쉽지만, 한 명을 끼우려면 뒤를 전부 밀어야 해요.</p></div></section>
+<section class="card" id="rw_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 3 · 읽기와 삽입</b><span class="vd part">일부 맞음</span></div><h2>빈틈이 없을수록 삽입이 비싸요</h2></div><div class="sbody"><p class="lead">압축 배열은 뒤를 전부 옮겨요(O(n)). 영화별 배열과 해시는 그 자리에 넣어요(O(1)).</p></div></section>
+<section class="card" id="rw_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 3 · 읽기와 삽입</b><span class="vd part">일부 맞음</span></div><h2>1천만 건에서 한 번 읽고 한 번 넣는 시간</h2></div><div class="sbody"><div class="scroll"><table><tr><th>1천만 건 · 연산 1회 (μs)</th><th class="n">C++ 읽기</th><th class="n">C++ 삽입</th><th class="n">Python 읽기</th><th class="n">Python 삽입</th></tr><tbody id="t_rw"></tbody></table></div></div></section>
+<section class="card" id="rw_3b"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 3 · 읽기와 삽입</b><span class="vd part">일부 맞음</span></div><h2>삽입이 48%를 넘으면 해시가 압축 배열을 이겨요</h2></div><div class="sbody"><figure><figcaption>압축 배열 과 해시가 역전되는 삽입 비율<small>전체 연산 중 삽입 비율(%) · 이 값을 넘으면 해시가 빨라요 · 진한 막대는 C++, 연한 막대는 Python</small></figcaption><div class="chart" id="c_cross"></div></figure></div></section>
+<section class="card" id="rw_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 3 · 읽기와 삽입</b><span class="vd part">일부 맞음</span></div><h2>데이터에서 읽을 세 가지</h2></div><div class="sbody"><ul class="points big"><li><span>압축 배열은 읽기 <b>2.9μs</b>, 삽입 <b>1,147μs</b>예요. 해시는 정반대예요.</span></li><li><span>영화별 배열은 읽기 3.4μs, 삽입 0.02μs 로 <b>둘 다 상위권</b>이에요.</span></li><li><span>Python 은 역전 지점이 10%예요.</span></li></ul></div></section>
+<section class="card" id="topk"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 4 · 상위 K개</b><span class="vd good">맞음</span></div><h2>10편만 고를 땐<br>힙이 정렬보다 40배 넘게 빨라요</h2></div><div class="sbody"><p class="lead">키 큰 10명을 뽑으려고 전교생을 줄 세울 필요는 없어요.</p></div></section>
+<section class="card" id="topk_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 4 · 상위 K개</b><span class="vd good">맞음</span></div><h2>10명짜리 명단만 들고 있으면 돼요</h2></div><div class="sbody"><p class="lead">정렬은 O(n log n) 이에요. 힙은 대부분을 한 번 비교하고 버려요(O(n log K)).</p></div></section>
+<section class="card" id="topk_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 4 · 상위 K개</b><span class="vd good">맞음</span></div><h2>K 가 작을수록 힙이 유리해요</h2></div><div class="sbody"><figure><figcaption>사용자 1명의 추천 목록을 뽑는 시간<small>마이크로초 · 후보 16,295편 · 두 축 모두 로그 눈금 · 위는 C++, 아래는 Python</small></figcaption><div class="pair"><div><div class="panel">C++</div><div class="chart" id="c_topk_a"></div></div><div><div class="panel">Python</div><div class="chart" id="c_topk_b"></div></div></div></figure></div></section>
+<section class="card" id="topk_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 4 · 상위 K개</b><span class="vd good">맞음</span></div><h2>데이터에서 읽을 세 가지</h2></div><div class="sbody"><ul class="points big"><li><span>K=10 에서 힙 <b>27μs</b>, 정렬 <b>1,139μs</b>예요.</span></li><li><span>K 가 후보의 절반이 되면 정렬과 같아져요.</span></li><li><span>Python 도 힙이 빠르지만 6배예요. 내장 정렬이 강해서예요.</span></li></ul></div></section>
+<section class="card" id="builtin"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 5 · 내장과 직접 구현</b><span class="vd part">일부 맞음</span></div><h2>C++ 은 직접 구현이 이기고,<br>Python 은 내장이 이겨요</h2></div><div class="sbody"><p class="lead">기성복과 맞춤복이에요. 누가 만드느냐에 따라 승자가 달라요.</p></div></section>
+<section class="card" id="builtin_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 5 · 내장과 직접 구현</b><span class="vd part">일부 맞음</span></div><h2>Python 의 내장은 C 로 만들어져 있어요</h2></div><div class="sbody"><p class="lead">Python 은 직접 짠 코드를 한 줄씩 해석해서 느려요. C++ 은 둘 다 똑같이 컴파일돼요.</p></div></section>
+<section class="card" id="builtin_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 5 · 내장과 직접 구현</b><span class="vd part">일부 맞음</span></div><h2>C++ 은 직접 구현, Python 은 내장</h2></div><div class="sbody"><figure><figcaption>직접 구현이 내장(STL)보다 몇 배 빠른가<small>내장 시간 ÷ 직접 구현 시간(로그 눈금) · 1배보다 오른쪽이면 직접 구현 승 · 진한 막대는 C++, 연한 막대는 Python</small></figcaption><div class="chart" id="c_h5"></div></figure></div></section>
+<section class="card" id="builtin_3b"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 5 · 내장과 직접 구현</b><span class="vd part">일부 맞음</span></div><h2>Python 은 C++ 보다 2배에서 241배 느려요</h2></div><div class="sbody"><figure><figcaption>같은 연산에서 Python 이 C++ 보다 몇 배 느린가<small>배수(로그 눈금) · 1천만 건</small></figcaption><div class="chart" id="c_gap"></div></figure></div></section>
+<section class="card" id="builtin_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 5 · 내장과 직접 구현</b><span class="vd part">일부 맞음</span></div><h2>데이터에서 읽을 세 가지</h2></div><div class="sbody"><ul class="points big"><li><span>C++ 은 직접 구현이 최대 9배 빨라요. 힙만은 차이가 없었어요.</span></li><li><span>Python 은 네 가지 모두 내장이 빨라요(1.1~1.8배).</span></li><li><span>두 언어의 격차는 2배에서 241배까지예요.</span></li></ul></div></section>
+<section class="card" id="cache"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 6 · 캐시</b><span class="vd cond">조건부</span></div><h2>적중률은 정책이 정하고,<br>속도는 구현이 정해요</h2></div><div class="sbody"><p class="lead">단골의 주문은 외워 두면 다시 묻지 않아도 돼요.</p></div></section>
+<section class="card" id="cache_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>가설 6 · 캐시</b><span class="vd cond">조건부</span></div><h2>누구를 잊을지가 정책, 어떻게 기억할지가 구현이에요</h2></div><div class="sbody"><p class="lead">LRU 는 가장 오래 안 온 손님부터 잊어요. FIFO 는 먼저 외운 손님부터 잊어요.</p></div></section>
+<section class="card" id="cache_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 6 · 캐시</b><span class="vd cond">조건부</span></div><h2>1% 캐시의 적중률은 3% 또는 70%예요</h2></div><div class="sbody"><figure><figcaption>캐시 크기에 따른 적중률<small>1천만 건 · 가로축은 전체 사용자 대비 캐시 크기(로그 눈금)</small></figcaption><div class="chart" id="c_hit"></div></figure></div></section>
+<section class="card" id="cache_3b"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 6 · 캐시</b><span class="vd cond">조건부</span></div><h2>배열로 만든 캐시가 9배 빨라요</h2></div><div class="sbody"><div class="scroll"><table><tr><th>요청 1회 처리 시간 (ns)</th><th class="n">C++ 배열</th><th class="n">C++ 해시+리스트</th><th class="n">Python 배열</th><th class="n">Python OrderedDict</th></tr><tbody id="t_cache"></tbody></table></div></div></section>
+<section class="card" id="cache_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>가설 6 · 캐시</b><span class="vd cond">조건부</span></div><h2>데이터에서 읽을 세 가지</h2></div><div class="sbody"><ul class="points big"><li><span>요청을 세는 방법에 따라 갈려요. 평점 1건을 1회로 세면 <b>70%</b>, 하루 방문을 1회로 묶으면 <b>3%</b>예요.</span></li><li><span>배열로 만든 LRU 는 요청당 <b>6.2ns</b>, 내장으로 만든 것은 57ns 예요.</span></li><li><span>어떻게 만들든 적중 횟수는 똑같았어요.</span></li></ul></div></section>
+<section class="card" id="look"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>추가 실험 · 검색</b></div><h2>검색은 해시가 30ns,<br>리스트는 0.5ms 예요</h2></div><div class="sbody"><p class="lead">색인으로 바로 펴기, 반씩 좁혀 가기, 첫 쪽부터 넘기기.</p></div></section>
+<section class="card" id="look_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>추가 실험 · 검색</b></div><h2>위치를 계산하느냐, 하나씩 보느냐</h2></div><div class="sbody"><p class="lead">해시는 O(1), 압축 배열은 O(log k), 영화별 배열과 리스트는 O(k) 예요.</p></div></section>
+<section class="card" id="look_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>추가 실험 · 검색</b></div><h2>30ns 부터 456,202ns 까지</h2></div><div class="sbody"><figure><figcaption>(사용자, 영화) 한 쌍의 별점을 찾는 시간<small>나노초(로그 눈금) · 1천만 건 · 진한 막대는 C++, 연한 막대는 Python</small></figcaption><div class="chart" id="c_look"></div></figure></div></section>
+<section class="card" id="look_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>추가 실험 · 검색</b></div><h2>데이터에서 읽을 세 가지</h2></div><div class="sbody"><ul class="points big"><li><span>순회에서 꼴찌였던 해시가 검색에서는 1등이에요. <b>하는 일이 바뀌면 순위가 뒤집혀요.</b></span></li><li><span>같은 방식으로 찾아도 배열이 리스트보다 250배 빨라요.</span></li><li><span>Python 은 해시와 이진 탐색이 비슷해요. 언어 비용이 차이를 덮어요.</span></li></ul></div></section>
+<section class="card" id="hash"><ol class="stage top"><li class="on">직관</li><li class="">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>추가 실험 · 해시 내부 구조</b></div><h2>같은 해시라도 충돌 처리 방식에 따라<br>2.0~2.6배 차이가 나요</h2></div><div class="sbody"><p class="lead">내 자리에 다른 차가 있으면 옆자리에 대거나, 그 자리에 위로 쌓아요.</p></div></section>
+<section class="card" id="hash_2"><ol class="stage top"><li class="">직관</li><li class="on">논리</li><li class="">데이터</li></ol><div class="head"><div class="where"><b>추가 실험 · 해시 내부 구조</b></div><h2>한 배열에 담느냐, 칸마다 따로 만드느냐</h2></div><div class="sbody"><p class="lead">개방 주소법은 한 배열 안에서 옆 칸을 봐요. 체이닝은 칸마다 리스트를 달아요.</p></div></section>
+<section class="card" id="hash_3"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>추가 실험 · 해시 내부 구조</b></div><h2>개방 주소법이 세 항목 모두 1등이에요</h2></div><div class="sbody"><div class="scroll"><table><tr><th>C++ · 1천만 건</th><th class="n">검색 (ns)</th><th class="n">만들기 (건당 ns)</th><th class="n">메모리 (바이트)</th><th class="n">전체 순회 (ns)</th></tr><tbody id="t_hash"></tbody></table></div></div></section>
+<section class="card" id="hash_4"><ol class="stage top"><li class="">직관</li><li class="">논리</li><li class="on">데이터</li></ol><div class="head"><div class="where"><b>추가 실험 · 해시 내부 구조</b></div><h2>데이터에서 읽을 세 가지</h2></div><div class="sbody"><ul class="points big"><li><span>검색 <b>30ns</b>: 체이닝보다 2.0배, 내장보다 2.6배 빨라요.</span></li><li><span>만드는 시간은 건당 41ns, 106ns, 245ns 순이에요.</span></li><li><span>대신 빈칸을 절반 이상 남겨 둬야 해요.</span></li></ul></div></section>
+</main>
+<main class="page" id="page-summary" hidden>
+<header class="card">
+  <div class="head"><div class="eyebrow">측정 방법</div><h1>무엇을, 어떻게 쟀나요</h1></div>
+  <p class="sub">추천 알고리즘은 하나로 고정하고 자료구조, 데이터 양, 언어만 바꿨어요.</p>
+</header>
+
+<section class="card" id="s_data">
+  <div class="head"><div class="where"><b>데이터 1/2</b></div><h2>원본 1억 건에서 0.3%만 빼고 썼어요</h2></div>
+  <div class="sbody"><div class="scroll"><table>
+    <tr><th>단계</th><th>내용</th><th class="n">평점 수</th></tr>
+    <tr><td>원본</td><td>Netflix Prize 평점 (1998~2005)</td><td class="n">100,480,507</td></tr>
+    <tr><td>제외</td><td>장르를 붙이지 못한 영화 1,466편</td><td class="n">324,412</td></tr>
+    <tr><td>학습용</td><td>자료구조 실험에 넣은 것</td><td class="n"><b>98,752,619</b></td></tr>
+    <tr><td>채점용</td><td>예측이 맞는지 확인하는 데만 쓴 것</td><td class="n">1,403,476</td></tr>
+  </table></div></div>
+</section>
+
+<section class="card" id="s_scale">
+  <div class="head"><div class="where"><b>데이터 2/2</b></div><h2>데이터 양을 여섯 단계로 나눴어요</h2></div>
+  <div class="sbody"><div class="scroll"><table>
+    <tr><th>단계</th><th class="n">사용자</th><th class="n">영화</th><th class="n">평점 수</th><th>측정한 언어</th></tr>
+    <tr><td>1천</td><td class="n">3</td><td class="n">922</td><td class="n">1,062</td><td>C++, Python</td></tr>
+    <tr><td>1만</td><td class="n">31</td><td class="n">3,819</td><td class="n">10,089</td><td>C++, Python</td></tr>
+    <tr><td>10만</td><td class="n">498</td><td class="n">8,460</td><td class="n">100,202</td><td>C++, Python</td></tr>
+    <tr><td>100만</td><td class="n">5,010</td><td class="n">14,669</td><td class="n">1,000,225</td><td>C++, Python</td></tr>
+    <tr><td>1천만</td><td class="n">48,526</td><td class="n">16,295</td><td class="n">10,000,007</td><td>C++, Python</td></tr>
+    <tr><td>전체</td><td class="n">480,182</td><td class="n">16,304</td><td class="n">98,752,619</td><td>C++</td></tr>
+  </table></div>
+  <p class="fine">사용자를 무작위로 고르고 그 사용자의 평점을 통째로 넣어서, 목표보다 조금 많아요.</p></div>
+</section>
+
+<section class="card" id="s_algo">
+  <div class="head"><div class="where"><b>추천 알고리즘</b></div><h2>추천 알고리즘은 하나로 고정했어요</h2></div>
+  <div class="sbody"><p class="lead">자료구조만 바꾸면 추천 결과는 변하지 않아요. 달라지는 건 시간과 공간뿐이에요.</p>
+  <div class="scroll"><table>
+    <tr><td>방식</td><td>Biased FunkSVD (취향을 숫자 50개로 학습)</td></tr>
+    <tr><td>학습</td><td>SGD · 학습률 0.005 · L2 0.02</td></tr>
+    <tr><td>전체 데이터 학습</td><td>20회 반복 · 약 15분 (C++)</td></tr>
+    <tr><td>예측 오차</td><td>RMSE 0.913 · MAE 0.706</td></tr>
+  </table></div></div>
+</section>
+
+<section class="card" id="s_ds1">
+  <div class="head"><div class="where"><b>자료구조 1/2</b></div><h2>두 언어에 똑같이 만든 것: 저장</h2></div>
+  <div class="sbody"><div class="scroll"><table>
+    <tr><th>역할</th><th>C++</th><th>Python</th></tr>
+    <tr><td>압축 배열 (CSR 방식)</td><td>직접 구현</td><td>array 모듈 기반</td></tr>
+    <tr><td>영화별 배열</td><td>vector&lt;vector&gt;</td><td>list 의 list</td></tr>
+    <tr><td>연결 리스트 (직접)</td><td>직접 구현</td><td>직접 구현</td></tr>
+    <tr><td>연결 리스트 (내장)</td><td>std::list</td><td>collections.deque</td></tr>
+    <tr><td>해시 (내장)</td><td>unordered_map</td><td>dict</td></tr>
+    <tr><td>해시 개방 주소 (직접)</td><td>직접 구현</td><td>직접 구현</td></tr>
+    <tr><td>해시 체이닝 (직접)</td><td>직접 구현</td><td>직접 구현</td></tr>
+  </table></div>
+  <p class="fine">2차원 표, 정렬 안 한 배열, 정렬한 배열, 균형 트리는 C++ 로만 만들었어요.</p></div>
+</section>
+
+<section class="card" id="s_ds2">
+  <div class="head"><div class="where"><b>자료구조 2/2</b></div><h2>두 언어에 똑같이 만든 것: 고르기와 캐시</h2></div>
+  <div class="sbody"><div class="scroll"><table>
+    <tr><th>역할</th><th>C++</th><th>Python</th></tr>
+    <tr><td>이진 탐색</td><td>lower_bound</td><td>bisect</td></tr>
+    <tr><td>전체 정렬</td><td>std::sort</td><td>sorted</td></tr>
+    <tr><td>힙 (내장)</td><td>priority_queue</td><td>heapq.nlargest</td></tr>
+    <tr><td>힙 (직접)</td><td>배열 기반 이진 힙</td><td>배열 기반 이진 힙</td></tr>
+    <tr><td>선택 알고리즘</td><td>nth_element</td><td>직접 구현 퀵셀렉트</td></tr>
+    <tr><td>LRU 캐시 (내장)</td><td>std::list + unordered_map</td><td>OrderedDict</td></tr>
+    <tr><td>LRU 캐시 (직접)</td><td>배열 기반</td><td>배열 기반</td></tr>
+  </table></div></div>
+</section>
+
+<section class="card" id="s_fair">
+  <div class="head"><div class="where"><b>공정한 비교 1/2</b></div><h2>두 언어의 조건을 똑같이 맞췄어요</h2></div>
+  <div class="sbody"><div class="scroll"><table>
+    <tr><td>입력</td><td>같은 파일, 같은 사용자 번호</td></tr>
+    <tr><td>키</td><td>사용자 번호 × 20000 + 영화 번호</td></tr>
+    <tr><td>묶는 방향</td><td>영화별로 평점을 묶음</td></tr>
+    <tr><td>들어오는 차례</td><td>영화 순, 뒤섞은 순 두 가지</td></tr>
+    <tr><td>캐시 요청</td><td>C++ 이 만든 요청 차례를 Python 이 그대로 재생</td></tr>
+    <tr><td>상위 K개 점수</td><td>같은 예측 점수</td></tr>
+    <tr><td>실행</td><td>자료구조 하나당 프로그램 한 번</td></tr>
+  </table></div></div>
+</section>
+
+<section class="card" id="s_check">
+  <div class="head"><div class="where"><b>공정한 비교 2/2</b></div><h2>빠르기를 재기 전에 답이 같은지 확인했어요</h2></div>
+  <div class="sbody"><ul class="points big">
+    <li><span><b>두 언어의 계산 결과가 70개 조건에서 모두 같았어요.</b></span></li>
+    <li><span><b>캐시 적중 횟수가 33개 조건에서 모두 같았어요.</b></span></li>
+    <li><span><b>C++ 자료구조 11가지가 295번의 측정에서 같은 답을 냈어요.</b></span></li>
+  </ul></div>
+</section>
+
+<section class="card" id="s_how">
+  <div class="head"><div class="where"><b>재는 법</b></div><h2>시간과 공간을 이렇게 쟀어요</h2></div>
+  <div class="sbody"><div class="scroll"><table>
+    <tr><th>항목</th><th>C++</th><th>Python</th></tr>
+    <tr><td>시간</td><td>chrono 고해상도 시계</td><td>time.perf_counter</td></tr>
+    <tr><td>공간</td><td>살아 있는 할당량을 직접 집계</td><td>tracemalloc</td></tr>
+    <tr><td>반복</td><td>자료구조 순위는 5회 중 가운데 값</td><td>1회</td></tr>
+    <tr><td>검색 횟수</td><td>100만 번</td><td>20만 번</td></tr>
+    <tr><td>상위 K개</td><td>사용자 200명</td><td>사용자 20명</td></tr>
+    <tr><td>버전</td><td>g++ 13.3 -O2</td><td>CPython 3.13</td></tr>
+  </table></div>
+  <p class="fine">가상 서버 한 대: Xeon 2.30GHz 2코어 · RAM 8GB · Ubuntu 24.04</p></div>
+</section>
+
+<section class="card" id="s_limit1">
+  <div class="head"><div class="where"><b>한계 1/2</b></div><h2>숫자를 볼 때 알아 둘 점</h2></div>
+  <div class="sbody"><ul class="points big">
+    <li><span><b>가상 서버 한 대에서 잰 값이에요.</b> 다른 컴퓨터에서는 달라질 수 있어요.</span></li>
+    <li><span><b>Python 은 한 번씩만 쟀어요.</b> C++ 의 순위만 5번씩 쟀어요.</span></li>
+    <li><span><b>Python 은 1천만 건까지만 돌렸어요.</b> 1억 건은 C++ 만 있어요.</span></li>
+    <li><span><b>캐시 요청 차례는 가정이에요.</b> 실제 접속 기록이 아니라 평점 날짜로 만들었어요.</span></li>
+  </ul></div>
+</section>
+
+<section class="card" id="s_limit2">
+  <div class="head"><div class="where"><b>한계 2/2</b></div><h2>두 언어를 비교할 때 알아 둘 점</h2></div>
+  <div class="sbody"><ul class="points big">
+    <li><span><b>검색 횟수가 두 언어에서 달라요.</b> 한 번당 시간으로 바꿔서 비교했어요.</span></li>
+    <li><span><b>Python 의 시간에는 언어 자체의 비용이 섞여 있어요.</b></span></li>
+    <li><span><b>해시 체이닝과 선택 알고리즘은 두 언어의 만든 방식이 달라요.</b></span></li>
+    <li><span><b>원본 평점은 재배포가 금지돼 있어 이 사이트에 싣지 않았어요.</b></span></li>
+  </ul></div>
+</section>
+</main>
+
+<script>
+var D={"N": [1062, 10089, 100202, 1000225, 10000007], "matrix": [["압축 배열", 5.0, 0.869, 203.0, 1146891.0], ["영화별 늘어나는 배열", 11.5, 1.08, 1828.1, 11.869991691005817], ["연결 리스트", 32.0, 170.45, 456202.3, 26.56998140101302], ["해시 (unordered_map)", 40.3, 70.404, 78.9, 244.85982859811998], ["해시 (개방 주소법)", 30.2, 11.719, 29.9, 40.90997136302005], ["해시 (체이닝)", 45.4, 31.878, 58.4, 106.35992554805213]], "mem": [["2차원 배열 (계산값)", 73.47515808942988, 73.47515808942988], ["압축 배열", 5.1, 5.18], ["영화별 늘어나는 배열", 12.1, 90.01], ["연결 리스트", 32.3, 80.28], ["해시 (내장)", 40.4, 73.93], ["해시 (개방 주소법)", 18.9, 65.55], ["해시 (체이닝)", 40.4, 17.49]], "trav": {"cpp": {"csr": [18.611, 8.519, 1.773, 0.803, 0.869], "vec": [17.461, 6.818, 1.817, 1.207, 1.08], "sorted": [13.839, 5.093, 2.483, 2.268, 4.656], "shuffled": [17.001, 9.901, 43.054, 93.308, 170.45], "vec_sorted": [14.319, 4.687, 1.375, 0.795, 1.199]}, "py": {"csr": [1362.678, 203.359, 74.209, 61.8, 63.19], "vec": [340.87, 92.214, 90.615, 181.252, 260.62], "sorted": [171.843, 61.228, 55.24, 52.463, 52.411], "shuffled": [232.919, 101.977, 95.124, 235.882, 300.717], "vec_sorted": [357.326, 78.089, 48.601, 42.956, 39.299]}}, "look": [["해시 (개방 주소법)", 29.9, 951.1], ["해시 (체이닝)", 58.4, 805.0], ["해시 (내장)", 78.9, 899.6], ["압축 배열 안에서 이진 탐색", 203.0, 1015.8], ["늘어나는 배열을 처음부터 순회", 1828.1, 385455.7], ["연결 리스트를 처음부터 순회", 456202.3, 1149606.2]], "hashtab": [["개방 주소법 (직접 구현)", 29.9, 40.90997136302005, 30.2, 11.719], ["체이닝 (직접 구현)", 58.4, 106.35992554805213, 45.4, 31.878], ["unordered_map (STL, 체이닝)", 78.9, 244.85982859811998, 40.3, 70.404]], "rw": {"csr_insert": {"c": [2.9036, 1146.891], "p": [303.7731, 1552.6411]}, "csr_buffer": {"c": [2.8711, 13.1728], "p": [289.0503, 449.0715]}, "vecvec": {"c": [3.4369, 0.0216], "p": [1255.6647, 0.3232]}, "hash_rows": {"c": [1030.8767, 0.6831], "p": [472.5587, 0.714]}}, "crossover": [[100202, 0.14182231375612528, -0.001207400865831147], [1000225, 0.32111031782629673, 0.010960785161345177], [10000007, 0.4750116432971452, 0.09809051795805307]], "topk": {"K": [1, 10, 100, 1000, 4000, 8000, 16295], "cpp": {"sort": [1158.643, 1139.204, 1132.366, 1135.915, 1129.113, 1182.66, 1188.584], "priority_queue": [26.564, 27.446, 84.915, 284.856, 790.551, 1141.504, 1386.129], "my_heap": [23.217, 28.731, 59.581, 243.685, 679.006, 1044.356, 1302.869], "nth_element": [174.242, 205.315, 174.812, 228.317, 413.223, 710.138, 1213.176]}, "py": {"sort": [4975.71, 5040.19, 5264.65, 5577.83, 5388.27, 5520.32, 5676.28], "priority_queue": [775.0, 833.3, 1087.69, 2722.76, 6121.5, 10768.63, 16554.49], "my_heap": [1024.58, 1035.06, 1417.28, 4896.95, 10260.04, 13366.31, 9817.12], "nth_element": [4693.04, 4629.55, 4897.54, 5431.46, 6789.14, 8213.38, 7841.84]}}, "h5": [["해시 검색", 2.638795986622074, 0.9458521711702239], ["해시 만들기", 5.985333659252016, 0.5447691070764962], ["힙으로 상위 10편", 0.9552747902961958, 0.805074101984426], ["LRU 캐시", 9.225806451612904, 0.7363667940257034]], "gap": [["연결 리스트 순회", 1.7642534467585802], ["전체 정렬", 4.424308552287386], ["해시 검색 (내장)", 11.401774397972115], ["힙 (내장)", 30.361437003570643], ["해시 검색 (개방 주소법)", 31.809364548494987], ["LRU 캐시 (직접)", 46.43548387096774], ["압축 배열 순회", 72.71576524741081], ["늘어나는 배열 순회", 241.3148148148148]], "cache_ns": [[0.01, 6.2, 57.2, 287.9, 212.0], [0.1, 5.0, 36.1, 290.3, 186.6], [0.5, 3.8, 11.6, 269.8, 180.0]], "hit": {"lru": [0.149, 0.414, 1.452, 3.399, 7.693999999999999, 22.194, 43.918, 72.711, 96.27799999999999, 97.09400000000001], "fifo": [0.14400000000000002, 0.39899999999999997, 1.389, 3.2329999999999997, 7.393, 21.211, 41.154, 68.386, 94.241, 97.09400000000001], "events": [27.384999999999998, 39.749, 58.18, 70.367, 79.415, 86.653, 90.58, 95.42500000000001, 99.378, 99.515]}, "F": [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0]};
+(function(){
+
+var NS='http://www.w3.org/2000/svg';
+function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
+function fmt(v){if(v>=1000)return Math.round(v).toLocaleString('en-US');if(v>=100)return v.toFixed(0);if(v>=10)return v.toFixed(1);if(v>=1)return v.toFixed(2);return v.toPrecision(2)}
+function tipFor(box){var t=document.createElement('div');t.className='tip';box.appendChild(t);return t}
+function place(tip,box,px,py){tip.style.display='block';var w=tip.offsetWidth,bw=box.clientWidth;var x=px+14;if(x+w>bw)x=px-w-14;if(x<0)x=0;tip.style.left=x+'px';tip.style.top=Math.max(0,py-10)+'px'}
+function tableOf(box,head,rows){var d=document.createElement('details');var s=document.createElement('summary');s.textContent='표로 보기';d.appendChild(s);var w=document.createElement('div');w.className='scroll';var h='<table><tr>'+head.map(function(x,i){return '<th'+(i?' class="n"':'')+'>'+x+'</th>'}).join('')+'</tr>';rows.forEach(function(r){h+='<tr>'+r.map(function(x,i){return '<td'+(i?' class="n"':'')+'>'+x+'</td>'}).join('')+'</tr>'});w.innerHTML=h+'</table>';d.appendChild(w);box.parentNode.appendChild(d)}
+
+function lineChart(id,o){
+  var box=document.getElementById(id),W=o.w||680,H=o.h||340,m={l:56,r:o.padR||120,t:14,b:44};
+  var leg=document.createElement('div');leg.className='legend';
+  o.series.forEach(function(s){var sp=document.createElement('span');sp.innerHTML='<i style="background:var(--s'+s.c+')"></i>'+s.name;leg.appendChild(sp)});
+  box.parentNode.insertBefore(leg,box);
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':o.label});box.appendChild(svg);
+  var tx=o.xLog?Math.log10:function(v){return v},ty=o.yLog?Math.log10:function(v){return v};
+  var x0=tx(o.xDom[0]),x1=tx(o.xDom[1]),y0=ty(o.yDom[0]),y1=ty(o.yDom[1]);
+  function X(v){return m.l+(tx(v)-x0)/(x1-x0)*(W-m.l-m.r)}
+  function Y(v){return H-m.b-(ty(v)-y0)/(y1-y0)*(H-m.t-m.b)}
+  o.yTicks.forEach(function(t){svg.appendChild(el('line',{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t),stroke:'var(--grid)','stroke-width':1,'stroke-dasharray':'2 4'}));svg.appendChild(el('text',{x:m.l-8,y:Y(t)+4,'text-anchor':'end'},o.yFmt?o.yFmt(t):t.toLocaleString('en-US')))});
+  svg.appendChild(el('line',{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,stroke:'var(--axis)','stroke-width':1}));
+  o.xTicks.forEach(function(t){svg.appendChild(el('text',{x:X(t),y:H-m.b+18,'text-anchor':'middle'},o.xFmt(t)))});
+  svg.appendChild(el('text',{x:(m.l+W-m.r)/2,y:H-6,'text-anchor':'middle','class':'lbl'},o.xLabel));
+  var ends=[];
+  o.series.forEach(function(s){
+    var d=s.pts.map(function(p,i){return (i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)}).join(' ');
+    svg.appendChild(el('path',{d:d,fill:'none',stroke:'var(--s'+s.c+')','stroke-width':2.5,'stroke-linejoin':'round','stroke-linecap':'round'}));
+    if(!o.dense)s.pts.forEach(function(p){svg.appendChild(el('circle',{cx:X(p[0]),cy:Y(p[1]),r:3.5,fill:'var(--s'+s.c+')',stroke:'var(--surface)','stroke-width':2}))});
+    var last=s.pts[s.pts.length-1];ends.push({y:Y(last[1]),name:s.short||s.name})
+  });
+  ends.sort(function(a,b){return a.y-b.y});
+  for(var i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<15)ends[i].y=ends[i-1].y+15;
+  ends.forEach(function(e){svg.appendChild(el('text',{x:W-m.r+10,y:e.y+4,'class':'lbl'},e.name))});
+  if(o.mark){var mx=X(o.mark.x);svg.appendChild(el('line',{x1:mx,x2:mx,y1:m.t,y2:H-m.b,stroke:'var(--axis)','stroke-dasharray':'4 4'}));svg.appendChild(el('text',{x:mx+6,y:m.t+10,'class':'lbl'},o.mark.text))}
+  var cross=el('line',{y1:m.t,y2:H-m.b,stroke:'var(--muted)','stroke-width':1,visibility:'hidden'});svg.appendChild(cross);
+  var xs=o.hoverXs||o.series[0].pts.map(function(p){return p[0]});
+  var tip=tipFor(box);
+  var hit=el('rect',{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:'transparent'});svg.appendChild(hit);
+  function move(ev){
+    var r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W,best=0,bd=1e9;
+    xs.forEach(function(v,i){var d=Math.abs(X(v)-px);if(d<bd){bd=d;best=i}});
+    var xv=xs[best];cross.setAttribute('x1',X(xv));cross.setAttribute('x2',X(xv));cross.setAttribute('visibility','visible');
+    var h='<b>'+o.tipX(xv)+'</b>';
+    o.series.forEach(function(s){var p=s.at?s.at(xv):(s.pts[best]||[])[1];if(p!=null)h+='<div><i style="background:var(--s'+s.c+')"></i>'+s.name+' <span class="num">'+fmt(p)+(o.unit||'')+'</span></div>'});
+    tip.innerHTML=h;place(tip,box,X(xv)/W*r.width,(ev.clientY-r.top))
+  }
+  hit.addEventListener('pointermove',move);hit.addEventListener('pointerdown',move);
+  hit.addEventListener('pointerleave',function(){tip.style.display='none';cross.setAttribute('visibility','hidden')});
+  if(o.table)tableOf(box,o.table.head,o.table.rows);
+}
+
+function barChart(id,o){
+  var box=document.getElementById(id),W=680,rowH=40,m={l:176,r:70,t:6,b:8},H=m.t+m.b+rowH*o.items.length;
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':o.label});box.appendChild(svg);
+  var max=Math.max.apply(null,o.items.map(function(d){return d.v}));var tip=tipFor(box);
+  svg.appendChild(el('line',{x1:m.l,x2:m.l,y1:m.t,y2:H-m.b,stroke:'var(--axis)'}));
+  o.items.forEach(function(d,i){
+    var y=m.t+i*rowH,w=Math.max(2,d.v/max*(W-m.l-m.r)),bh=rowH-16;
+    svg.appendChild(el('text',{x:m.l-10,y:y+rowH/2+4,'text-anchor':'end','class':'lbl'},d.name));
+    var p='M'+m.l+' '+(y+8)+'h'+(w-6)+'a6 6 0 0 1 6 6v'+(bh-12)+'a6 6 0 0 1 -6 6h-'+(w-6)+'z';
+    svg.appendChild(el('path',{d:p,fill:d.hl?'var(--s1)':'var(--bar)'}));
+    svg.appendChild(el('text',{x:m.l+w+8,y:y+rowH/2+4,'class':'val'},fmt(d.v)));
+    var hit=el('rect',{x:0,y:y,width:W,height:rowH,fill:'transparent'});svg.appendChild(hit);
+    function show(ev){var r=svg.getBoundingClientRect();tip.innerHTML='<b>'+d.name+'</b><div>평점당 <span class="num">'+fmt(d.v)+'바이트</span></div><div>1억 건이면 약 <span class="num">'+(d.v*98752619/1073741824).toFixed(2)+'GB</span></div>'+(d.note?'<div>'+d.note+'</div>':'');place(tip,box,ev.clientX-r.left,ev.clientY-r.top)}
+    hit.addEventListener('pointermove',show);hit.addEventListener('pointerdown',show);hit.addEventListener('pointerleave',function(){tip.style.display='none'});
+  });
+  tableOf(box,['자료구조','평점당 바이트','1억 건 환산(GB)'],o.items.map(function(d){return [d.name,fmt(d.v),(d.v*98752619/1073741824).toFixed(2)]}));
+}
+
+
+function f1(v){return v>=100?Math.round(v).toLocaleString('en-US'):v>=10?v.toFixed(1):v.toFixed(2)}
+function zip(a,b){return a.map(function(x,i){return [x,b[i]]})}
+function bars(id,o){
+  var box=document.getElementById(id),two=!o.single,rowH=two?46:34,W=680,m={l:o.padL||190,r:92,t:two?4:6,b:26},H=m.t+m.b+rowH*o.items.length;
+  if(two){var leg=document.createElement('div');leg.className='legend';leg.innerHTML='<span><i style="background:var(--lc);border-radius:3px"></i>C++</span><span><i style="background:var(--lp);border-radius:3px"></i>Python</span>';box.parentNode.insertBefore(leg,box)}
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':o.label});box.appendChild(svg);
+  var t=o.log?Math.log10:function(v){return v},a=t(o.dom[0]),b=t(o.dom[1]);
+  function X(v){return m.l+(t(Math.max(v,o.dom[0]))-a)/(b-a)*(W-m.l-m.r)}
+  var base=o.base!=null?o.base:o.dom[0],tip=tipFor(box);
+  o.ticks.forEach(function(v){svg.appendChild(el('line',{x1:X(v),x2:X(v),y1:m.t,y2:H-m.b,stroke:v===o.base?'var(--axis)':'var(--grid)','stroke-width':1,'stroke-dasharray':v===o.base?'':'2 4'}));svg.appendChild(el('text',{x:X(v),y:H-8,'text-anchor':'middle'},o.tickFmt?o.tickFmt(v):v))});
+  o.items.forEach(function(d,i){
+    var y=m.t+i*rowH;
+    svg.appendChild(el('text',{x:m.l-10,y:y+rowH/2+4,'text-anchor':'end','class':'lbl'},d.name));
+    var vals=two?[d.c,d.p]:[d.v],bh=two?14:18,gap=two?3:0,y0=y+(rowH-(bh*vals.length+gap))/2;
+    vals.forEach(function(v,j){
+      var x1=X(Math.min(base,v)),x2=X(Math.max(base,v)),w=Math.max(2,x2-x1),yy=y0+j*(bh+gap);
+      svg.appendChild(el('rect',{x:x1,y:yy,width:w,height:bh,rx:4,fill:two?(j?'var(--lp)':'var(--lc)'):(d.hl?'var(--s1)':'var(--bar)')}));
+      var right=v>=base;
+      svg.appendChild(el('text',{x:right?x2+6:x1-6,y:yy+bh/2+4,'text-anchor':right?'start':'end','class':'val'},o.valFmt(v)));
+    });
+    var hit=el('rect',{x:0,y:y,width:W,height:rowH,fill:'transparent'});svg.appendChild(hit);
+    function show(ev){var r=svg.getBoundingClientRect();tip.innerHTML='<b>'+d.name+'</b>'+(two?'<div><i style="background:var(--lc)"></i>C++ <span class="num">'+o.tipFmt(d.c)+'</span></div><div><i style="background:var(--lp)"></i>Python <span class="num">'+o.tipFmt(d.p)+'</span></div>':'<div><span class="num">'+o.tipFmt(d.v)+'</span></div>');place(tip,box,ev.clientX-r.left,ev.clientY-r.top)}
+    hit.addEventListener('pointermove',show);hit.addEventListener('pointerdown',show);hit.addEventListener('pointerleave',function(){tip.style.display='none'});
+  });
+  tableOf(box,o.head,o.items.map(function(d){return two?[d.name,o.tipFmt(d.c),o.tipFmt(d.p)]:[d.name,o.tipFmt(d.v)]}));
+}
+var ratio=function(v){return (v>=10?Math.round(v):v.toFixed(1))+'배'};
+var N=D.N,nx={1000:'1천',10000:'1만',100000:'10만',1000000:'100만',10000000:'1천만'};
+
+// 한눈에 보기 표: 열마다 가장 작은 값 표시
+(function(){var best=[1,2,3,4].map(function(c){return Math.min.apply(null,D.matrix.map(function(r){return r[c]}))});
+  document.getElementById('t_matrix').innerHTML=D.matrix.map(function(r){return '<tr><td>'+r[0]+'</td>'+[1,2,3,4].map(function(c){return '<td class="n'+(r[c]===best[c-1]?' best':'')+'">'+f1(r[c])+'</td>'}).join('')+'</tr>'}).join('')})();
+
+function trav(id,lang,dom,ticks){var h=D.trav[lang];
+  lineChart(id,{h:270,w:540,label:lang+' 순회 시간',xLog:true,yLog:true,xDom:[1000,1.1e7],yDom:dom,padR:150,xTicks:[1e3,1e4,1e5,1e6,1e7],xFmt:function(t){return nx[t]},yTicks:ticks,
+    xLabel:'평점 수',unit:' ns',tipX:function(v){return '평점 '+v.toLocaleString('en-US')+'건'},
+    series:[{name:'압축 배열',short:'압축 배열',c:1,pts:zip(N,h.csr)},{name:'연결 리스트, 영화 순으로 넣기',short:'리스트 (영화 순)',c:5,pts:zip(N,h.sorted)},{name:'연결 리스트, 뒤섞어 넣기',short:'리스트 (무작위)',c:2,pts:zip(N,h.shuffled)}],
+    table:{head:['평점 수','압축 배열','리스트(영화 순)','리스트(무작위)','늘어나는 배열(영화 순)','늘어나는 배열(무작위)'],rows:N.map(function(n,i){return [n.toLocaleString('en-US'),f1(h.csr[i]),f1(h.sorted[i]),f1(h.shuffled[i]),f1(h.vec_sorted[i]),f1(h.vec[i])]})}})}
+trav('c_trav_a','cpp',[0.5,300],[1,10,100]);trav('c_trav_b','py',[30,2000],[100,1000]);
+
+bars('c_mem',{label:'자료구조별 평점 1건당 메모리',dom:[0,100],ticks:[0,25,50,75,100],padL:160,
+  items:D.mem.map(function(x){return {name:x[0],c:x[1],p:x[2]}}),valFmt:function(v){return v.toFixed(1)},tipFmt:function(v){return v.toFixed(1)+'바이트'},head:['자료구조','C++ (바이트)','Python (바이트)']});
+
+var names={csr_insert:'압축 배열 끼워 넣기',csr_buffer:'압축 배열 + 버퍼',vecvec:'영화별 늘어나는 배열',hash_rows:'영화별 해시'};
+function g(v){return v>=100?Math.round(v).toLocaleString('en-US'):v>=1?v.toFixed(1):v.toFixed(2)}
+document.getElementById('t_rw').innerHTML=Object.keys(names).map(function(k){var r=D.rw[k];return '<tr><td>'+names[k]+'</td><td class="n">'+g(r.c[0])+'</td><td class="n">'+g(r.c[1])+'</td><td class="n">'+g(r.p[0])+'</td><td class="n">'+g(r.p[1])+'</td></tr>'}).join('');
+bars('c_cross',{label:'규모별 압축 배열 과 해시의 역전 지점',dom:[0,60],ticks:[0,20,40,60],tickFmt:function(v){return v+'%'},padL:110,
+  items:D.crossover.map(function(x){return {name:'평점 '+nx[Math.pow(10,Math.round(Math.log10(x[0])))],c:Math.max(0,x[1]*100),p:Math.max(0,x[2]*100)}}),
+  valFmt:function(v){return v<0.05?'처음부터 해시':v.toFixed(0)+'%'},tipFmt:function(v){return v<0.05?'삽입가 없어도 해시가 빠름':'삽입 '+v.toFixed(1)+'% 에서 역전'},head:['규모','C++','Python']});
+
+bars('c_look',{label:'자료구조별 검색 시간',log:true,dom:[10,3e6],ticks:[10,100,1000,1e4,1e5,1e6],tickFmt:function(v){return v>=1e6?'1ms':v>=1000?(v/1000)+'μs':v+'ns'},padL:190,
+  items:D.look.map(function(x){return {name:x[0],c:x[1],p:x[2]}}),valFmt:function(v){return v>=1e6?(v/1e6).toFixed(1)+'ms':v>=1000?(v>=1e5?Math.round(v/1000):(v/1000).toFixed(1))+'μs':Math.round(v)+'ns'},
+  tipFmt:function(v){return Math.round(v).toLocaleString('en-US')+'ns'},head:['방법','C++ (ns)','Python (ns)']});
+
+(function(){var best=[1,2,3,4].map(function(c){return Math.min.apply(null,D.hashtab.map(function(r){return r[c]}))});
+  document.getElementById('t_hash').innerHTML=D.hashtab.map(function(r){return '<tr><td>'+r[0]+'</td>'+[1,2,3,4].map(function(c){return '<td class="n'+(r[c]===best[c-1]?' best':'')+'">'+f1(r[c])+'</td>'}).join('')+'</tr>'}).join('')})();
+
+var K=D.topk.K;
+function topk(id,lang,dom,ticks){var t=D.topk[lang];
+  lineChart(id,{h:270,w:540,label:lang+' 상위 K개 선택 시간',xLog:true,yLog:true,xDom:[1,16295],yDom:dom,padR:130,xTicks:[1,10,100,1000,16295],xFmt:function(v){return v===16295?'전체':v.toLocaleString('en-US')},yTicks:ticks,
+    xLabel:'고르는 개수 K',unit:' μs',tipX:function(v){return 'K = '+v.toLocaleString('en-US')},
+    series:[{name:'전체 정렬',c:5,pts:zip(K,t.sort)},{name:'K개짜리 힙',short:'힙',c:1,pts:zip(K,t.priority_queue)},{name:'선택 알고리즘',short:'선택',c:4,pts:zip(K,t.nth_element)}],
+    table:{head:['K','전체 정렬','힙 (내장)','힙 (직접)','선택'],rows:K.map(function(k,i){return [k.toLocaleString('en-US'),f1(t.sort[i]),f1(t.priority_queue[i]),f1(t.my_heap[i]),f1(t.nth_element[i])]})}})}
+topk('c_topk_a','cpp',[10,3000],[10,100,1000]);topk('c_topk_b','py',[500,30000],[1000,10000]);
+
+lineChart('c_hit',{label:'캐시 크기별 적중률',xLog:true,xDom:[0.1,100],yDom:[0,100],padR:150,h:300,
+  xTicks:[0.1,1,10,100],xFmt:function(t){return t+'%'},yTicks:[0,25,50,75,100],yFmt:function(t){return t+'%'},
+  xLabel:'캐시 크기 (전체 사용자 대비)',unit:'%',tipX:function(v){return '캐시 크기 '+v+'%'},
+  series:[{name:'LRU, 평점 1건 = 요청 1회',short:'LRU (평점 단위)',c:3,pts:zip(D.F,D.hit.events)},{name:'LRU, 하루 방문 = 요청 1회',short:'LRU (방문 단위)',c:1,pts:zip(D.F,D.hit.lru)},{name:'FIFO, 하루 방문 = 요청 1회',short:'FIFO (방문 단위)',c:2,pts:zip(D.F,D.hit.fifo)}],
+  table:{head:['캐시 크기','LRU 평점 단위','LRU 방문 단위','FIFO 방문 단위'],rows:D.F.map(function(f,i){return [f+'%',D.hit.events[i].toFixed(1)+'%',D.hit.lru[i].toFixed(1)+'%',D.hit.fifo[i].toFixed(1)+'%']})}});
+document.getElementById('t_cache').innerHTML=D.cache_ns.map(function(r){return '<tr><td>캐시 크기 '+(r[0]*100)+'%</td>'+r.slice(1).map(function(v){return '<td class="n">'+f1(v)+'</td>'}).join('')+'</tr>'}).join('');
+
+bars('c_h5',{label:'직접 구현 대 내장 속도 배수',log:true,dom:[0.4,14],base:1,ticks:[0.5,1,2,5,10],tickFmt:function(v){return v+'배'},padL:130,
+  items:D.h5.map(function(x){return {name:x[0],c:x[1],p:x[2]}}),
+  valFmt:function(v){return v>=1?'직접 '+v.toFixed(1)+'배':'내장 '+(1/v).toFixed(1)+'배'},tipFmt:function(v){return v>=1?'직접 구현이 '+v.toFixed(2)+'배 빠름':'내장이 '+(1/v).toFixed(2)+'배 빠름'},head:['연산','C++','Python']});
+bars('c_gap',{single:true,label:'연산별 Python 대 C++ 시간 배수',log:true,dom:[1,400],ticks:[1,10,100],tickFmt:function(v){return v+'배'},padL:190,
+  items:D.gap.map(function(x,i){return {name:x[0],v:x[1],hl:i===0||i===D.gap.length-1}}),valFmt:ratio,tipFmt:function(v){return 'Python 이 '+ratio(v)+' 느림'},head:['연산','Python ÷ C++']});
+
+(function(){var K={"names": {"dense": "2차원 표", "flat": "정렬 안 한 배열", "sorted": "정렬한 배열", "csr": "압축 배열", "vecvec": "영화별 배열", "stdlist": "연결 리스트 (내장)", "mylist": "연결 리스트 (직접)", "stdmap": "균형 트리 (내장)", "umap": "해시 (내장)", "chain": "해시 체이닝 (직접)", "openaddr": "해시 개방 주소 (직접)"}, "n": {"trav": {"dense": [[1062, 47.788], [10089, 67.443], [100202, 47.942], [1000225, 64.169], [10000007, 62.803]], "flat": [[1062, 0.489], [10089, 0.664], [100202, 0.475], [1000225, 0.719], [10000007, 1.181]], "sorted": [[1062, 0.845], [10089, 1.109], [100202, 0.649], [1000225, 1.062], [10000007, 1.701]], "csr": [[1062, 18.611], [10089, 8.519], [100202, 1.773], [1000225, 0.803], [10000007, 0.869]], "vecvec": [[1062, 17.461], [10089, 6.818], [100202, 1.817], [1000225, 1.207], [10000007, 1.08]], "stdlist": [[1062, 19.388], [10089, 11.775], [100202, 43.339], [1000225, 83.762], [10000007, 169.028]], "mylist": [[1062, 17.001], [10089, 9.901], [100202, 43.054], [1000225, 93.308], [10000007, 170.45]], "stdmap": [[1062, 6.423], [10089, 12.453], [100202, 61.239], [1000225, 132.456], [10000007, 217.486]], "umap": [[1062, 1.549], [10089, 4.107], [100202, 12.228], [1000225, 28.977], [10000007, 70.404]], "chain": [[1062, 3.165], [10089, 11.787], [100202, 14.368], [1000225, 17.641], [10000007, 31.878]], "openaddr": [[1062, 7.306], [10089, 12.323], [100202, 9.634], [1000225, 8.464], [10000007, 11.719]]}, "look": {"dense": [[1062, 1.3], [10089, 1.5], [100202, 3.0], [1000225, 8.7], [10000007, 13.5]], "flat": [[1062, 417.8], [10089, 6141.5], [100202, 18222.7], [1000225, 249301.0], [10000007, 2891283.3]], "sorted": [[1062, 63.7], [10089, 97.1], [100202, 112.6], [1000225, 257.1], [10000007, 463.8]], "csr": [[1062, 6.9], [10089, 23.4], [100202, 41.2], [1000225, 98.4], [10000007, 203.0]], "vecvec": [[1062, 3.4], [10089, 20.9], [100202, 37.3], [1000225, 237.1], [10000007, 1828.1]], "stdlist": [[1062, 3.4], [10089, 31.5], [100202, 844.4], [1000225, 26816.6], [10000007, 446811.1]], "mylist": [[1062, 3.0], [10089, 29.4], [100202, 813.3], [1000225, 27869.3], [10000007, 456202.3]], "stdmap": [[1062, 55.6], [10089, 119.6], [100202, 339.1], [1000225, 1070.1], [10000007, 2078.5]], "umap": [[1062, 12.4], [10089, 16.2], [100202, 27.8], [1000225, 40.8], [10000007, 78.9]], "chain": [[1062, 6.0], [10089, 8.9], [100202, 16.7], [1000225, 27.8], [10000007, 58.4]], "openaddr": [[1062, 3.8], [10089, 6.3], [100202, 9.3], [1000225, 17.5], [10000007, 29.9]]}, "ins": {"dense": [[1062, 3.7], [10089, 2.4], [100202, 3.3], [1000225, 9.7], [10000007, 11.8]], "flat": [[1062, 7.6], [10089, 7.1], [100202, 6.3], [1000225, 92.5], [10000007, 10.0]], "sorted": [[1062, 119.7], [10089, 482.3], [100202, 4911.7], [1000225, 113073.6], [10000007, 1277885.0]], "csr": [[1062, 2477.3], [10089, 4444.9], [100202, 6746.9], [1000225, 112243.2], [10000007, 1341744.8]], "vecvec": [[1062, 46.0], [10089, 34.8], [100202, 11.1], [1000225, 15.8], [10000007, 13.8]], "stdlist": [[1062, 16.6], [10089, 23.8], [100202, 29.4], [1000225, 55.1], [10000007, 43.7]], "mylist": [[1062, 14.6], [10089, 24.1], [100202, 35.5], [1000225, 41.2], [10000007, 41.4]], "stdmap": [[1062, 92.4], [10089, 169.3], [100202, 408.8], [1000225, 1274.7], [10000007, 2075.4]], "umap": [[1062, 45.5], [10089, 228.0], [100202, 108.3], [1000225, 153.6], [10000007, 338.5]], "chain": [[1062, 14.9], [10089, 24.9], [100202, 46.7], [1000225, 53.5], [10000007, 135.1]], "openaddr": [[1062, 13.5], [10089, 17.7], [100202, 20.9], [1000225, 38.1], [10000007, 39.5]]}}};
+function ln(id,o,list,yDom,yTicks){lineChart(id,{h:280,label:'규모별 시간',xLog:true,yLog:true,xDom:[1000,1.1e7],yDom:yDom,padR:170,xTicks:[1e3,1e4,1e5,1e6,1e7],xFmt:function(t){return nx[t]},yTicks:yTicks,
+  xLabel:'평점 수',unit:' ns',tipX:function(v){return '평점 '+v.toLocaleString('en-US')+'건'},
+  series:list.map(function(x){return {name:K.names[x[0]],short:K.names[x[0]],c:x[1],pts:K.n[o][x[0]].map(function(p){return [p[0]>9e6?1e7:Math.pow(10,Math.round(Math.log10(p[0]))),p[1]]})}})})}
+ln('k_trav_n','trav',[['mylist',2],['stdmap',4],['dense',3],['csr',1]],[0.3,3000],[1,10,100,1000]);
+ln('k_look_n','look',[['flat',2],['mylist',4],['sorted',3],['openaddr',1]],[1,1e7],[1,100,1e4,1e6]);
+ln('k_ins_n','ins',[['sorted',2],['csr',4],['stdmap',3],['vecvec',1]],[1,1e7],[1,100,1e4,1e6]);
+
+// 움직이는 그림: 칸을 하나씩 짚어 가며 몇 번 만에 끝나는지 센다
+function H(tag,cls){var e=document.createElement(tag);if(cls)e.className=cls;return e}
+var still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function demo(id,lanes){var root=document.getElementById(id);if(!root)return;var N=12,timers=[];
+  lanes.forEach(function(L){var row=H('div','lane'),cells=H('div','cells'+(L.scatter?' scatter':''));
+    var lb=H('div','lb');lb.textContent=L.label;row.appendChild(lb);L.c=[];
+    for(var i=0;i<N;i++){var c=H('i',((L.filled&&L.filled.indexOf(i)<0)?'empty':'')+(i===L.target?' tg':''));if(L.scatter)c.style.transform='translateY('+[-9,7,-3,10,-10,4,9,-6,2,-8,8,-2][i]+'px)';cells.appendChild(c);L.c.push(c)}
+    L.out=H('div','ct');row.appendChild(cells);row.appendChild(L.out);root.appendChild(row)});
+  function fin(){lanes.forEach(function(L){L.seq.forEach(function(ix){L.c[ix].classList.add('seen')});L.c[L.seq[L.seq.length-1]].classList.add('on');L.out.textContent=L.fmt(L.seq.length,true)})}
+  function run(){timers.forEach(clearTimeout);timers=[];var total=0;
+    lanes.forEach(function(L){L.c.forEach(function(c){c.classList.remove('on','seen')});L.out.textContent=L.fmt(0,false);
+      L.seq.forEach(function(ix,k){timers.push(setTimeout(function(){if(k>0){L.c[L.seq[k-1]].classList.remove('on');L.c[L.seq[k-1]].classList.add('seen')}L.c[ix].classList.add('on');L.out.textContent=L.fmt(k+1,k===L.seq.length-1)},(k+1)*L.step))});
+      total=Math.max(total,(L.seq.length+1)*L.step)});
+    timers.push(setTimeout(run,total+2200))}
+  if(still)fin();else run()}
+function range(a,b){var r=[];if(a<=b)for(var i=a;i<=b;i++)r.push(i);else for(var j=a;j>=b;j--)r.push(j);return r}
+demo('d_trav',[
+  {label:'배열 · 옆 칸으로 쭉',seq:range(0,11),step:110,fmt:function(k,d){return '평점 '+k+'개 읽음'+(d?' · 끝':'')}},
+  {label:'연결 리스트 · 쪽지를 따라 이동',scatter:true,seq:[4,9,1,7,11,2,6,0,10,3,8,5],step:440,fmt:function(k,d){return '평점 '+k+'개 읽음'+(d?' · 끝':'')}},
+  {label:'2차원 표 · 빈칸도 확인',filled:[2,7,10],seq:range(0,11),step:110,fmt:function(k,d){var n=[2,7,10].filter(function(x){return x<k}).length;return k+'칸 확인, 평점 '+n+'개'+(d?' · 끝':'')}}]);
+demo('d_look',[
+  {label:'해시 · 번호를 계산해 바로',target:9,seq:[9],step:600,fmt:function(k,d){return d?'1번 만에 찾음':'찾는 중'}},
+  {label:'정렬한 배열 · 반씩 줄여서',target:9,seq:[5,8,10,9],step:600,fmt:function(k,d){return d?k+'번 만에 찾음':k+'번 확인'}},
+  {label:'정렬 안 한 배열 · 처음부터',target:9,seq:range(0,9),step:600,fmt:function(k,d){return d?k+'번 만에 찾음':k+'번 확인'}}]);
+demo('d_ins',[
+  {label:'정렬 안 한 배열 · 맨 뒤에 붙이기',filled:range(0,10),seq:[11],step:500,fmt:function(k,d){return d?'옮긴 칸 0개 · 끝':'넣는 중'}},
+  {label:'정렬한 배열 · 3번째에 끼우기',filled:range(0,10),seq:range(11,2),step:500,fmt:function(k,d){return d?'옮긴 칸 '+(k-1)+'개 · 끝':'옮긴 칸 '+k+'개'}}]);
+
+// 확인 문제
+[].forEach.call(document.querySelectorAll('.qz'),function(q){var ans=+q.getAttribute('data-ans');
+  [].forEach.call(q.querySelectorAll('button'),function(b){b.addEventListener('click',function(){
+    [].forEach.call(q.querySelectorAll('button'),function(x){x.classList.remove('pick','ok');if(+x.getAttribute('data-i')===ans)x.classList.add('ok')});
+    b.classList.add('pick');q.querySelector('.fb').hidden=false})})});
+
+})();
+
+// ---- 한 화면씩 넘기기 + 등장 효과 ----
+var root=document.documentElement,barEl=document.querySelector('.bar'),dotnav=document.createElement('nav');
+dotnav.className='dotnav';dotnav.setAttribute('aria-label','화면 이동');document.body.appendChild(dotnav);
+root.classList.add('snap');if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)&&'IntersectionObserver' in window)root.classList.add('fx');
+// 순서대로 등장시킬 묶음에 번호(--i)를 매긴다
+[].forEach.call(document.querySelectorAll('.mp-row,.mp-swap>div,.r3,.grp,.fams,.why,.why2,.dot-table tbody,.dot-table,.scs,.hbs,.list,.points,#r_quiz'),function(g){
+  var k=0;[].forEach.call(g.children,function(c){if(c.tagName==='TBODY'){[].forEach.call(c.children,function(r,ix){r.style.setProperty('--i',ix)})}else c.style.setProperty('--i',k++)})});
+function countUp(card){if(!root.classList.contains('fx'))return;[].forEach.call(card.querySelectorAll('[data-count]'),function(el2){var to=+el2.getAttribute('data-count'),t0=null;
+  function tick(ts){if(t0===null)t0=ts;var p=Math.min(1,(ts-t0-450)/900);if(p<0)p=0;el2.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(tick)}
+  el2.textContent='0';requestAnimationFrame(tick)})}
+var slides=[],io=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(e){
+  if(e.isIntersecting&&e.intersectionRatio>0.18){if(!e.target.classList.contains('in'))countUp(e.target);e.target.classList.add('in');var ix=slides.indexOf(e.target);if(ix>=0&&e.intersectionRatio>0.5)[].forEach.call(dotnav.children,function(b,j){b.classList.toggle('on',j===ix)})}
+  else if(!e.isIntersecting)e.target.classList.remove('in')})},{threshold:[0,0.18,0.5,0.8]}):null;
+// 카드 내용의 크기를 화면 한 장에 맞춘다: 모자라면 키우고, 넘치면 줄인다
+// 화면 크기가 달라도 같은 모습: 1440x900 을 기준으로 전체를 같은 비율로 키우거나 줄인다
+var REF_W=1440,REF_H=900,unit=1,vhCss=window.innerHeight,scaleOn=false;
+var p100=document.createElement('div');p100.style.cssText='position:absolute;visibility:hidden;height:100px;width:1px;top:0;left:0';document.body.appendChild(p100);
+var pfix=document.createElement('div');pfix.style.cssText='position:fixed;visibility:hidden;top:0;bottom:0;left:0;width:1px;pointer-events:none';document.body.appendChild(pfix);
+function applyScale(){
+  scaleOn=window.innerWidth>=1000;
+  var k=scaleOn?Math.min(window.innerWidth/REF_W,window.innerHeight/REF_H):1;
+  document.body.style.zoom=k;
+  unit=(p100.offsetHeight/100)||1;vhCss=pfix.offsetHeight/unit;
+  root.style.setProperty('--vh',vhCss+'px');root.style.setProperty('--barh',(barEl.offsetHeight/unit)+'px');
+  root.style.scrollPaddingTop=(barEl.getBoundingClientRect().height+8)+'px';
+}
+function lineCount(e){var r=document.createRange();r.selectNodeContents(e);var rs=r.getClientRects(),tops=[];
+  for(var i=0;i<rs.length;i++){if(rs[i].width<1)continue;var t=rs[i].top,hit=false;for(var k=0;k<tops.length;k++)if(Math.abs(tops[k]-t)<rs[i].height*0.6){hit=true;break}if(!hit)tops.push(t)}return tops.length}
+function shortTexts(c){return [].filter.call(c.querySelectorAll('h1,h2,h3,b,strong,em,span,small,th,td,a,li,button,div,p'),function(e){
+  if(e.closest('.fam p,.ana'))return false;if(e.children.length&&!(e.tagName==='H1'||e.tagName==='H2'))return false;var n=e.textContent.trim().length;return n>=2&&n<=(e.tagName==='H1'||e.tagName==='H2'?80:44)&&e.offsetParent!==null})}
+function fitSlides(){
+  var on=scaleOn,full=vhCss-barEl.offsetHeight/unit-26;
+  slides.forEach(function(c){c.style.setProperty('--z',1);if(!on)return;
+    var cs=getComputedStyle(c),pad=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom),target=full*0.95-pad,z=1;
+    c.style.minHeight='0';
+    var h1=c.offsetHeight/unit-pad;
+    if(h1>target){                       // 넘치면 줄인다 (줄이면 줄바꿈은 늘지 않는다)
+      for(var k=0;k<4;k++){var h=c.offsetHeight/unit-pad;if(h<=0)break;var nz=Math.max(0.7,z*target/h);if(Math.abs(nz-z)<0.01){z=nz;break}z=nz;c.style.setProperty('--z',z.toFixed(3))}
+    }else{                               // 모자라면 키우되, 짧은 글이 두 줄로 꺾이면 그 전 크기로 되돌린다
+      var els=shortTexts(c),base=els.map(lineCount),best=1;
+      var maxz=c.tagName==='HEADER'?1.1:(c.id==='three'?1:1.3);
+      for(var t=1.05;t<=maxz+0.001;t+=0.05){c.style.setProperty('--z',t.toFixed(2));
+        if(c.offsetHeight/unit-pad>target)break;
+        var ok=true;for(var q=0;q<els.length;q++){if(lineCount(els[q])>base[q]){ok=false;break}}
+        if(!ok)break;best=t}
+      z=best}
+    c.style.setProperty('--z',z.toFixed(3));c.style.minHeight=''});
+}
+var fitT;window.addEventListener('resize',function(){clearTimeout(fitT);fitT=setTimeout(function(){applyScale();fitSlides()},150)});
+window.addEventListener('load',function(){fitSlides()});
+function setupSlides(page){
+  applyScale();
+  if(io)slides.forEach(function(c){io.unobserve(c);c.classList.remove('in')});
+  slides=[].slice.call(document.querySelectorAll('#page-'+page+'>.card'));dotnav.innerHTML='';
+  slides.forEach(function(c,ix){var b=document.createElement('button');b.type='button';var h=c.querySelector('h1,h2');b.setAttribute('aria-label',(ix+1)+'번째 화면'+(h?': '+h.textContent:''));b.title=h?h.textContent:'';
+    b.addEventListener('click',function(){c.scrollIntoView({behavior:'smooth'})});dotnav.appendChild(b);if(io)io.observe(c);else c.classList.add('in')});
+  fitSlides();
+}
+function route(){
+  var h0=(location.hash||'').replace('#','').split('/'),h=h0[0],nth=+h0[1]||0,page=(h===''||h==='about')?'about':(h==='summary'?'summary':((h==='rank'||h.indexOf('r_')===0)?'rank':'verify'));
+  ['about','rank','verify','summary'].forEach(function(p){
+    document.getElementById('page-'+p).hidden=p!==page;
+    var t=document.getElementById('tab-'+p);if(p===page)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');
+  });
+  document.getElementById('subbar').hidden=true;
+  setupSlides(page);
+  var target=(page==='verify'||page==='rank')&&h!=='verify'&&h!=='rank'&&document.getElementById(h);
+  if(nth&&slides[nth-1])slides[nth-1].scrollIntoView();else if(target)target.scrollIntoView();else window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);route();
+})();
+
+</script>
+</body>
+</html>
