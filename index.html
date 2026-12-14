@@ -151,6 +151,7 @@
       <button class="iconbtn" id="share" title="바로 들어오는 링크 복사">🔗</button>
       <button class="iconbtn" id="mute" title="소리">🔊</button>
       <button class="iconbtn" id="reload" title="새로고침">↻</button>
+      <button class="iconbtn" id="logout" title="로그아웃">🚪</button>
     </div>
   </header>
   <nav class="tabs" id="tabs"></nav>
@@ -552,6 +553,11 @@ $("demo").onclick = () => { DATA = JSON.parse(JSON.stringify(DEMO)); DATA.demo =
 $("mute").textContent = muted ? "🔇" : "🔊";
 $("mute").onclick = () => { muted = !muted; store.set("gp_muted", muted); $("mute").textContent = muted ? "🔇" : "🔊"; };
 $("reload").onclick = () => { const p = store.get("gp_pw", null); if (p && !DATA.demo) { $("lock").hidden = false; $("app").hidden = true; enter(p, true); } else render(); };
+$("logout").onclick = () => {
+  store.set("gp_pw", null); PASS = null; DATA = null;
+  $("pw").value = ""; $("err").textContent = "로그아웃했어요";
+  $("app").hidden = true; $("lock").hidden = false;
+};
 $("share").onclick = async () => {
   if (!PASS) { toast("데모에서는 링크가 없어요"); return; }
   const url = location.origin + location.pathname + "#k=" + encodeURIComponent(PASS);
