@@ -9,12 +9,22 @@ concurrency:
   group: grade-watch
   cancel-in-progress: false
 
+permissions:
+  contents: write             # 암호화된 성적 파일을 저장소에 올리기 위해 필요
+
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 파이썬 패키지 설치
+        run: pip install -q cryptography
 
       - name: rusaint 바이너리 캐시
         id: bin
@@ -34,16 +44,29 @@ jobs:
           key: grade-state-${{ github.run_id }}
           restore-keys: grade-state-
 
+      - name: git 설정
+        run: |
+          git config user.name "grade-bot"
+          git config user.email "grade-bot@users.noreply.github.com"
+
       - name: 성적 확인
         run: python3 check.py
         env:
-          SSO_ID: ${{ secrets.SSO_ID }}
-          SSO_PASSWORD: ${{ secrets.SSO_PASSWORD }}
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           YEAR: "2026"
           SEMESTER: "2"
-          INTERVAL_MINUTES: "3"   # 확인 간격(분). 1~2분 이하는 학교 서버에 부담이라 비추천
-          RUN_MINUTES: "55"       # 한 번 실행에 반복할 시간(분)
+          INTERVAL_MINUTES: "3"
+          RUN_MINUTES: "55"
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          SITE_URL: "https://lsb1022.github.io/grade-notify/"
+          # 계정 1
+          ACC1_NAME: "이승빈"
+          ACC1_ID: ${{ secrets.SSO_ID }}
+          ACC1_PW: ${{ secrets.SSO_PASSWORD }}
+          # 계정 2
+          ACC2_NAME: "최지훈"
+          ACC2_ID: ${{ secrets.FRIEND_ID }}
+          ACC2_PW: ${{ secrets.FRIEND_PASSWORD }}
 
       - name: 결과 저장
         if: always()
