@@ -1,0 +1,53 @@
+name: grade-watch
+
+on:
+  schedule:
+    - cron: "0 * * * *"      # 매시간 시작 → 작업 안에서 55분 동안 3분마다 확인
+  workflow_dispatch:          # Actions 탭에서 수동 실행용
+
+concurrency:
+  group: grade-watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: rusaint 바이너리 캐시
+        id: bin
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/rusaint
+          key: rusaint-cli-v1
+
+      - name: rusaint-cli 설치 (처음 한 번만, 몇 분 걸림)
+        if: steps.bin.outputs.cache-hit != 'true'
+        run: cargo install rusaint-cli --locked
+
+      - name: 지난 결과 불러오기
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: grade-state-${{ github.run_id }}
+          restore-keys: grade-state-
+
+      - name: 성적 확인
+        run: python3 check.py
+        env:
+          SSO_ID: ${{ secrets.SSO_ID }}
+          SSO_PASSWORD: ${{ secrets.SSO_PASSWORD }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          YEAR: "2026"
+          SEMESTER: "2"
+          INTERVAL_MINUTES: "3"   # 확인 간격(분). 1~2분 이하는 학교 서버에 부담이라 비추천
+          RUN_MINUTES: "55"       # 한 번 실행에 반복할 시간(분)
+
+      - name: 결과 저장
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: grade-state-${{ github.run_id }}
